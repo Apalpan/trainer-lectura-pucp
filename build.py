@@ -73,15 +73,23 @@ def build() -> Path:
     metrics = validate_bank(E)
     template = (ROOT / "app.template.html").read_text(encoding="utf-8")
     css = (ROOT / "app.css").read_text(encoding="utf-8")
+    backend_js = (ROOT / "backend.js").read_text(encoding="utf-8")
     js = (ROOT / "app.js").read_text(encoding="utf-8")
     payload = json.dumps(E, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    html = template.replace("__CSS__", css).replace("__BANK__", payload).replace("__APP_JS__", js)
+    html = (
+        template.replace("__CSS__", css)
+        .replace("__BANK__", payload)
+        .replace("__BACKEND_JS__", backend_js)
+        .replace("__APP_JS__", js)
+    )
     required_markers = [
-        "Continuar como Brenda Sofia", "Misión diaria", "Repaso inteligente",
+        "Ingresar a mi progreso", "Misión diaria", "Repaso inteligente",
         "Simulacro", "Historial", "tl_reading_v2", "tl_pucp_v1",
         "aria-label=\"Cerrar entrenamiento\"", "@media (max-width: 375px)",
         "assets/trainerlectura-mark.svg", "assets/aecodito.webp",
-        "Aecodito sugiere", "Ritmo de respuesta", "Aciertos en meta",
+        "trainer-coach", "trainer-ingest-md", "tl_user_state",
+        "signInWithPassword", "approved_runtime", "preprocessed_by_ai",
+        "Ritmo de respuesta", "Aciertos en meta",
         "prefers-reduced-motion", "TIP_CATALOG",
     ]
     missing = [marker for marker in required_markers if marker not in html]

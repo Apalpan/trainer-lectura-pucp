@@ -12,20 +12,25 @@
 <body>
   <a class="skip" href="#main">Saltar al contenido</a>
   <div id="announcer" class="sr-only" aria-live="polite"></div>
-  <section id="boot" class="gate" aria-labelledby="bootTitle">
+  <main id="boot" class="gate" aria-labelledby="bootTitle">
     <div class="gate-card">
       <div class="gate-copy">
         <div class="gate-brand">
           <span class="brand-mark-stage"><img class="gate-brand-mark" src="assets/trainerlectura-mark.svg" width="76" height="76" alt=""></span>
           <span><b>TrainerLectura</b><small>Edición personal</small></span>
         </div>
-        <p class="eyebrow">Tu sesión de lectura · datos en este dispositivo</p>
+        <p class="eyebrow">Tu entrenamiento personal · progreso sincronizado</p>
         <h1 id="bootTitle">Lee con criterio.<br><em>Decide con ritmo.</em></h1>
-        <p id="bootText">Preparando casos y restaurando tu avance…</p>
-        <div class="load-track" role="progressbar" aria-label="Preparando aplicación"><i id="loadBar"></i></div>
-        <button id="accessBtn" class="button primary hidden" type="button">Continuar como Brenda Sofia</button>
-        <button id="retryBoot" class="button hidden" type="button">Reintentar carga</button>
-        <small class="local-note">Acceso local, sin contraseña ni cuenta en línea. Entrenamiento independiente, no oficial PUCP.</small>
+        <p id="bootText">Preparando casos y verificando tu sesión…</p>
+        <div id="bootProgress" class="load-track" role="progressbar" aria-label="Preparando aplicación" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="loadBar"></i></div>
+        <form id="loginForm" class="login-form hidden" novalidate>
+          <div class="field"><label for="loginUser">Usuario</label><input id="loginUser" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="brenda"></div>
+          <div class="field"><label for="loginPassword">Contraseña</label><div class="password-field"><input id="loginPassword" name="password" type="password" autocomplete="current-password" required><button id="togglePassword" class="field-action" type="button" aria-label="Ver contraseña" aria-pressed="false">Ver</button></div></div>
+          <p id="loginError" class="form-error hidden" role="alert"></p>
+          <button id="loginBtn" class="button primary" type="submit">Ingresar a mi progreso</button>
+        </form>
+        <button id="retryBoot" class="button hidden" type="button">Reintentar conexión</button>
+        <small class="local-note">Acceso privado verificado con Supabase. Tu práctica se conserva localmente si pierdes conexión. Entrenamiento independiente, no oficial PUCP.</small>
       </div>
       <aside class="gate-companion" aria-label="Bienvenida de Aecodito">
         <div class="companion-orbit" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -33,7 +38,7 @@
         <div class="companion-note"><span aria-hidden="true">✦</span><p><b>Una misión a la vez.</b><br>Observa la evidencia antes de elegir.</p></div>
       </aside>
     </div>
-  </section>
+  </main>
 
   <div id="app" class="app hidden">
     <aside id="sidebar" class="sidebar" aria-label="Navegación principal">
@@ -46,9 +51,11 @@
         <button type="button" data-view="entrenamiento"><span aria-hidden="true">◎</span>Entrenamiento</button>
         <button type="button" data-view="repaso"><span aria-hidden="true">↻</span>Repaso inteligente <i id="reviewCount">0</i></button>
         <button type="button" data-view="simulacro"><span aria-hidden="true">◷</span>Simulacro</button>
+        <button type="button" data-view="progreso"><span aria-hidden="true">↗</span>Progreso</button>
         <button type="button" data-view="historial"><span aria-hidden="true">▤</span>Historial</button>
+        <button id="libraryNav" class="hidden" type="button" data-view="biblioteca"><span aria-hidden="true">◇</span>Biblioteca</button>
       </nav>
-      <div class="profile"><span class="avatar" aria-hidden="true">BS</span><div><b>Brenda Sofia</b><small>Perfil guardado localmente</small></div></div>
+      <div class="profile"><span class="avatar" aria-hidden="true">BS</span><div><b id="profileName">Brenda Sofia</b><small id="profileRole">Perfil sincronizado</small></div><button id="logoutBtn" class="icon-button logout" type="button" aria-label="Cerrar sesión" title="Cerrar sesión">↪</button></div>
       <p class="independent">Entrenamiento independiente, no oficial PUCP.</p>
     </aside>
     <button id="navBackdrop" class="backdrop" type="button" aria-label="Cerrar navegación"></button>
@@ -57,7 +64,7 @@
       <header class="topbar">
         <button id="showNav" class="icon-button" type="button" aria-label="Abrir navegación" title="Abrir navegación">☰</button>
         <div><p class="eyebrow" id="viewEyebrow">Tu preparación de hoy</p><h2 id="viewTitle">Inicio</h2></div>
-        <div class="top-actions"><span id="saveState" class="save-state">Guardado local</span><span id="onlineState" class="network" role="status">Progreso local activo</span></div>
+        <div class="top-actions"><button id="openCoach" class="coach-launch" type="button"><img src="assets/aecodito.webp" width="30" height="30" alt="">Preguntar</button><span id="saveState" class="save-state">Copia local lista</span><button id="syncState" class="network" type="button" aria-label="Estado de sincronización; activar para reintentar" title="Reintentar sincronización"><i aria-hidden="true"></i><span>Conectando…</span></button></div>
       </header>
       <main id="main" tabindex="-1">
         <section id="view-inicio" class="view active" data-title="Inicio" data-eyebrow="Tu preparación de hoy">
@@ -65,9 +72,10 @@
           <div class="home-grid">
             <article class="mission-card"><div class="section-head"><div><p class="eyebrow">Misión recomendada</p><h2>Misión diaria adaptativa</h2></div><span class="count">10 casos</span></div><p id="missionReason">Una mezcla de preguntas inéditas y refuerzo donde más lo necesitas.</p><div class="mission-meta"><span>≈ 14 min</span><span id="newEstimate">Mayormente inéditos</span><span>Feedback inmediato</span></div><button id="startMission" class="button primary" type="button">Comenzar misión <span aria-hidden="true">→</span></button></article>
             <aside class="tip-card" aria-labelledby="homeTipTitle">
-              <div class="tip-companion"><img src="assets/aecodito.webp" width="112" height="112" loading="lazy" decoding="async" alt=""><div><p class="eyebrow">Aecodito sugiere</p><span id="tipContext">Para esta misión</span></div></div>
-              <h3 id="homeTipTitle">Primero ubica qué te piden</h3><p id="homeTipText">Antes de leer, identifica la tarea: inferir, sintetizar o evaluar.</p>
-              <div class="tip-controls" aria-label="Explorar trucos"><button id="tipPrev" class="tip-arrow" type="button" aria-label="Truco anterior">←</button><span id="tipPosition" aria-live="polite">1 de 3</span><button id="tipNext" class="tip-arrow" type="button" aria-label="Truco siguiente">→</button></div>
+              <div class="tip-companion"><img src="assets/aecodito.webp" width="112" height="112" loading="lazy" decoding="async" alt=""><div><p class="eyebrow">Aecodito</p><span id="tipContext">Asistencia bajo demanda</span></div></div>
+              <h3 id="homeTipTitle">Disponible cuando lo necesites</h3><p id="homeTipText">No interrumpo tu lectura. Pídeme una estrategia breve para empezar.</p>
+              <button id="requestHomeTip" class="button" type="button">Pedir un consejo</button>
+              <div id="tipControls" class="tip-controls hidden" aria-label="Explorar consejos"><button id="tipPrev" class="tip-arrow" type="button" aria-label="Consejo anterior">←</button><span id="tipPosition" aria-live="polite">1 de 3</span><button id="tipNext" class="tip-arrow" type="button" aria-label="Consejo siguiente">→</button></div>
             </aside>
           </div>
           <section class="metrics" aria-labelledby="metricTitle"><div class="section-head"><div><p class="eyebrow">Últimos 50 intentos</p><h2 id="metricTitle">Tu lectura, en evidencia</h2></div></div><div class="metric-grid"><article><span>Precisión</span><b id="metricAccuracy">—</b><small>primeros intentos</small></article><article><span>Ritmo de respuesta</span><b id="metricMedian">—</b><small>mediana en aciertos</small></article><article><span>Aciertos en meta</span><b id="metricTimed">—</b><small>dentro del tiempo objetivo</small></article><article><span>Cobertura nueva</span><b id="metricCoverage">0%</b><small id="coverageDetail">0 de 300+</small></article></div></section>
@@ -91,8 +99,20 @@
         </section>
 
         <section id="view-historial" class="view" data-title="Historial" data-eyebrow="Tus sesiones y cada intento">
-          <div class="page-intro"><div><p class="eyebrow">Trazabilidad local</p><h1>Observa el patrón,<br><em>no solo el puntaje.</em></h1><p>Cada respuesta guarda habilidad, tema, tiempo y resultado en este dispositivo.</p></div></div>
+          <div class="page-intro"><div><p class="eyebrow">Trazabilidad sincronizada</p><h1>Observa el patrón,<br><em>no solo el puntaje.</em></h1><p>Cada respuesta conserva habilidad, tema, tiempo y resultado en tu cuenta, con una copia local para continuar sin conexión.</p></div></div>
           <div id="historyEmpty" class="state-card"></div><div id="historyContent" class="history-content hidden"><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Modo</th><th>Ejercicio</th><th>Habilidad</th><th>Resultado</th><th>Tiempo</th></tr></thead><tbody id="historyRows"></tbody></table></div></div>
+        </section>
+
+        <section id="view-progreso" class="view" data-title="Progreso" data-eyebrow="Patrones que orientan tu práctica">
+          <div class="page-intro"><div><p class="eyebrow">Aprendizaje adaptativo</p><h1>Convierte cada intento<br><em>en una mejor decisión.</em></h1><p>Tu ruta se recalcula con precisión, ritmo, recurrencia y cobertura. Los datos visibles son los que ya registraste.</p></div><button id="progressAction" class="button primary" type="button">Practicar recomendación</button></div>
+          <div id="progressSummary" class="progress-summary" aria-live="polite"></div>
+          <div class="progress-layout"><section aria-labelledby="skillProgressTitle"><div class="section-head"><div><p class="eyebrow">Dominio por habilidad</p><h2 id="skillProgressTitle">Dónde avanzar ahora</h2></div></div><div id="progressSkills" class="progress-skills"></div></section><aside class="pattern-panel" aria-labelledby="patternTitle"><p class="eyebrow">Patrón detectado</p><h2 id="patternTitle">Aún creando línea base</h2><p id="patternText">Completa al menos una misión para separar precisión de velocidad.</p><div id="patternEvidence" class="pattern-evidence"></div></aside></div>
+          <section aria-labelledby="sessionProgressTitle"><div class="section-head"><div><p class="eyebrow">Sesiones recientes</p><h2 id="sessionProgressTitle">Evolución verificable</h2></div></div><div id="progressSessions" class="session-timeline"></div></section>
+        </section>
+
+        <section id="view-biblioteca" class="view" data-title="Biblioteca" data-eyebrow="Contenido preprocesado y revisión humana">
+          <div class="page-intro"><div><p class="eyebrow">Acceso de revisión</p><h1>Importa conocimiento,<br><em>sin publicarlo a ciegas.</em></h1><p>Solo archivos Markdown preprocesados. Cada borrador queda pendiente hasta revisión explícita.</p></div></div>
+          <div class="library-layout"><form id="mdImportForm" class="import-panel" novalidate><div><p class="eyebrow">Nueva fuente</p><h2>Cargar archivo .md</h2><p>Debe incluir frontmatter completo y las cinco secciones requeridas. Máximo 200 KiB.</p></div><label class="drop-field" for="mdFile"><input id="mdFile" type="file" accept=".md,text/markdown" required><span aria-hidden="true">＋</span><b>Elegir Markdown preprocesado</b><small id="mdFileHelp">Ningún archivo seleccionado</small></label><div id="mdValidation" class="validation-list" aria-live="polite"></div><p id="importError" class="form-error hidden" role="alert"></p><button id="importMd" class="button primary" type="submit" disabled>Validar y preparar</button><small>La fuente se guardará aunque la generación IA aún no esté configurada. Ningún ejercicio se publica automáticamente.</small></form><section class="review-panel" aria-labelledby="draftsTitle"><div class="section-head"><div><p class="eyebrow">Cola editorial</p><h2 id="draftsTitle">Borradores por revisar</h2></div><button id="refreshLibrary" class="button compact" type="button">Actualizar</button></div><div id="libraryState" class="inline-state">Carga la cola para ver importaciones y borradores.</div><div id="importsList" class="imports-list"></div><div id="draftsList" class="drafts-list"></div></section></div>
         </section>
       </main>
     </div>
@@ -107,8 +127,11 @@
   </section>
 
   <dialog id="summaryDialog"><div class="dialog-head"><div><p class="eyebrow">Sesión completada</p><h2>Esto es lo que cambió</h2></div><button id="closeSummary" class="icon-button" type="button" aria-label="Cerrar resumen">×</button></div><div id="summaryBody"></div></dialog>
-  <dialog id="confirmDialog"><div class="dialog-head"><div><p class="eyebrow">Antes de salir</p><h2 id="confirmTitle">¿Pausar la sesión?</h2></div><button id="cancelConfirmX" class="icon-button" type="button" aria-label="Cerrar confirmación">×</button></div><p id="confirmText">Tu progreso se guardará en este dispositivo.</p><div class="dialog-actions"><button id="cancelConfirm" class="button" type="button">Seguir entrenando</button><button id="acceptConfirm" class="button primary" type="button">Pausar y salir</button></div></dialog>
+  <dialog id="confirmDialog"><div class="dialog-head"><div><p class="eyebrow">Antes de salir</p><h2 id="confirmTitle">¿Pausar la sesión?</h2></div><button id="cancelConfirmX" class="icon-button" type="button" aria-label="Cerrar confirmación">×</button></div><p id="confirmText">Tu progreso se guardará en tu cuenta y conservará una copia local.</p><div class="dialog-actions"><button id="cancelConfirm" class="button" type="button">Seguir entrenando</button><button id="acceptConfirm" class="button primary" type="button">Pausar y salir</button></div></dialog>
+  <dialog id="coachDialog" class="coach-dialog"><div class="dialog-head"><div><p class="eyebrow">Asistente de práctica</p><h2>Pregunta a Aecodito</h2></div><button id="closeCoach" class="icon-button" type="button" aria-label="Cerrar asistente">×</button></div><div class="coach-dialog-intro"><img src="assets/aecodito.webp" width="80" height="80" alt="Aecodito, asistente de práctica"><p>Te responderé con una acción breve basada en tu progreso. No sustituyo la explicación del ejercicio.</p></div><form id="coachForm"><label class="field" for="coachQuestion">¿Qué necesitas entender o mejorar?</label><textarea id="coachQuestion" rows="4" maxlength="600" required placeholder="Ejemplo: ¿cómo puedo reconocer una inferencia débil?"></textarea><p id="coachError" class="form-error hidden" role="alert"></p><div id="coachResponse" class="coach-response hidden" aria-live="polite"></div><div class="dialog-actions"><button id="coachSubmit" class="button primary" type="submit">Pedir recomendación</button></div></form></dialog>
   <script>const BANK=__BANK__;</script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+  <script>__BACKEND_JS__</script>
   <script>__APP_JS__</script>
 </body>
 </html>

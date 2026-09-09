@@ -64,11 +64,20 @@ Cada ejercicio debe incluir:
 
 ## Datos y privacidad
 
-- Aplicacion estatica, sin backend y sin login real.
-- Perfil local visible para Brenda Sofia.
-- Historial, sesiones y preferencias guardados en el dispositivo.
+- Frontend estatico con backend Supabase y acceso real para Brenda Sofia.
+- Supabase es la fuente de verdad; `localStorage` funciona como caché offline e importador conservador del historial anterior.
+- Historial, sesiones, intentos, estado por ejercicio, recomendaciones y eventos del asistente se sincronizan con RLS por usuario.
 - Migracion conservadora desde `tl_pucp_v1`.
-- `Examenes/`, extracciones y vectores permanecen fuera del despliegue publico.
+- `Examenes/`, extracciones, vectores y fuentes Markdown permanecen fuera del despliegue publico; las cargas viven en Storage privado.
+- La clave de OpenAI solo puede existir como secret de Edge Functions y nunca en el navegador.
+
+## Inteligencia y contenido
+
+- La personalizacion usa señales explicables: precisión, cumplimiento de tiempo, habilidad, trampa, repetición, cobertura y repaso vencido.
+- Los patrones con poca evidencia se presentan como línea base o señal inicial, no como diagnóstico concluyente.
+- Aecodito combina fallback determinista con una respuesta de IA opcional, limitada y registrada para auditoría.
+- Las nuevas fuentes aceptan exclusivamente `.md` preprocesado con metadatos, evidencia, conceptos y restricciones de uso.
+- Cada importación es idempotente por hash; los ejercicios generados nacen como borradores y requieren aprobación humana antes de incorporarse a la práctica.
 
 ## Criterios de aceptacion MVP
 
@@ -88,4 +97,4 @@ Cada ejercicio debe incluir:
 
 ## Fuera del MVP
 
-Sincronizacion multidispositivo, cuentas reales, panel de autor, cohortes, generacion en tiempo real y analitica del instructor se evaluan despues de validar uso real con Brenda.
+Cohortes, panel institucional, publicación editorial masiva, analítica de instructor, exportación automática a Google Sheets y calibración psicométrica se evaluarán después de validar uso real con Brenda.

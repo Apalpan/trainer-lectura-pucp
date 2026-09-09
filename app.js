@@ -51,6 +51,16 @@
   let confirmReturnFocus = null;
   let homeTipDeck = [];
   let homeTipIndex = 0;
+  let homeTipsRevealed = false;
+  let profile = null;
+  let authReady = false;
+  let syncDirty = false;
+  let syncRunning = false;
+  let syncTimer = null;
+  let coachReturnFocus = null;
+  let libraryLoaded = false;
+  let selectedMarkdown = null;
+  let approvedContentWarning = "";
 
   function migrateLegacy(base) {
     if (base.migrated) return base;
@@ -86,12 +96,83 @@
     return migrateLegacy(parsed);
   }
 
+  function mergeStates(local, remote) {
+    if (!remote || typeof remote !== "object") return local;
+    const localTime = Number(local.lastSavedAt || 0);
+    const remoteTime = Number(remote.lastSavedAt || 0);
+    const preferred = remoteTime > localTime ? remote : local;
+    const merged = {...blankState(), ...preferred};
+    const unionById = (left, right) => [...new Map([...(left || []), ...(right || [])].filter(item => item?.id).map(item => [item.id, item])).entries()].map(([id]) => {
+      const candidates = [...(left || []), ...(right || [])].filter(item => item?.id === id);
+      return candidates.sort((a,b) => Number(b.at || b.completedAt || b.startedAt || 0) - Number(a.at || a.completedAt || a.startedAt || 0))[0];
+    });
+    merged.history = unionById(local.history, remote.history).sort((a,b) => Number(a.at || 0) - Number(b.at || 0));
+    merged.sessions = unionById(local.sessions, remote.sessions).sort((a,b) => Number(a.completedAt || a.startedAt || 0) - Number(b.completedAt || b.startedAt || 0));
+    merged.recentIds = [...new Set(merged.history.slice().sort((a,b) => Number(a.at || 0) - Number(b.at || 0)).map(item => item.exerciseId).filter(Boolean))].slice(-30);
+    merged.seen = {...(remote.seen || {}), ...(local.seen || {})};
+    for (const key of new Set([...Object.keys(local.seen || {}), ...Object.keys(remote.seen || {})])) {
+      const a = local.seen?.[key] || {}, b = remote.seen?.[key] || {};
+      merged.seen[key] = Number(a.lastAt || 0) >= Number(b.lastAt || 0) ? a : b;
+    }
+    merged.reviews = {...(remote.reviews || {}), ...(local.reviews || {})};
+    for (const key of new Set([...Object.keys(local.reviews || {}), ...Object.keys(remote.reviews || {})])) {
+      const a = local.reviews?.[key] || {}, b = remote.reviews?.[key] || {};
+      merged.reviews[key] = Number(a.lastWrongAt || a.dueAt || 0) >= Number(b.lastWrongAt || b.dueAt || 0) ? a : b;
+    }
+    merged.prefs = {...blankState().prefs, ...(preferred.prefs || {})};
+    merged.prefs.tipHistory = Array.isArray(merged.prefs.tipHistory) ? merged.prefs.tipHistory.slice(-60) : [];
+    merged.prefs.tipSlots = merged.prefs.tipSlots && typeof merged.prefs.tipSlots === "object" ? merged.prefs.tipSlots : {};
+    merged.lastSavedAt = Math.max(localTime, remoteTime) || now();
+    merged.migrated = Boolean(local.migrated || remote.migrated);
+    return merged;
+  }
+
+  function setSyncStatus(kind, text) {
+    const control = $("#syncState");
+    if (!control) return;
+    control.dataset.state = kind;
+    control.querySelector("span").textContent = text;
+    control.setAttribute("aria-label", `${text}. Activar para reintentar sincronización.`);
+  }
+
+  function syncedLabel(time = now()) {
+    return `Sincronizado · ${new Intl.DateTimeFormat("es-PE", {hour:"2-digit", minute:"2-digit", hour12:false}).format(new Date(time))}`;
+  }
+
+  function scheduleSync(immediate = false) {
+    if (!authReady) return;
+    syncDirty = true;
+    setSyncStatus(navigator.onLine ? "pending" : "offline", navigator.onLine ? "Cambios pendientes" : "Sin conexión · guardado local");
+    window.clearTimeout(syncTimer);
+    syncTimer = window.setTimeout(flushSync, immediate ? 0 : 900);
+  }
+
+  async function flushSync() {
+    if (!authReady || syncRunning || !syncDirty) return;
+    if (!navigator.onLine) { setSyncStatus("offline", "Sin conexión · guardado local"); return; }
+    syncRunning = true;
+    setSyncStatus("syncing", "Sincronizando…");
+    const snapshot = JSON.parse(JSON.stringify(state));
+    const snapshotTime = Number(snapshot.lastSavedAt || 0);
+    try {
+      await TLBackend.pushState(snapshot);
+      syncDirty = Number(state.lastSavedAt || 0) > snapshotTime;
+      if (syncDirty) scheduleSync();
+      else setSyncStatus("synced", syncedLabel());
+    } catch (error) {
+      syncDirty = true;
+      setSyncStatus(navigator.onLine ? "error" : "offline", navigator.onLine ? "Pendiente · reintentar" : "Sin conexión · guardado local");
+      console.warn("TrainerLectura sync:", TLBackend.errorMessage(error));
+    } finally { syncRunning = false; }
+  }
+
   function save() {
     state.lastSavedAt = now();
     try {
       localStorage.setItem(STORE, JSON.stringify(state));
-      $("#saveState").textContent = "Guardado ahora";
-      window.setTimeout(() => $("#saveState").textContent = "Guardado local", 1200);
+      $("#saveState").textContent = "Copia actualizada";
+      window.setTimeout(() => $("#saveState").textContent = "Copia local lista", 1200);
+      scheduleSync();
     } catch (_) {
       $("#saveState").textContent = "No se pudo guardar";
       announce("No se pudo guardar el avance. Revisa el espacio disponible del navegador.");
@@ -102,6 +183,98 @@
     if (!Array.isArray(BANK) || BANK.length < 300) throw new Error("El banco no está completo.");
     if (byId.size !== BANK.length) throw new Error("El banco contiene identificadores repetidos.");
     BANK.forEach(item => { if (!Array.isArray(item.options) || item.options.length !== 4) throw new Error(`El ejercicio ${item.id} está incompleto.`); });
+  }
+
+  function safeDraftExercise(draft) {
+    const payload = draft?.payload && typeof draft.payload === "object" ? draft.payload : {};
+    const knownSkills = new Set(BANK.map(item => item.skill));
+    const skill = String(payload.skill || "").trim();
+    const topic = String(payload.topic || "").trim().slice(0, 80);
+    const text = String(payload.text || "").trim();
+    const question = String(payload.question || "").trim().slice(0, 700);
+    const stars = Number(payload.stars);
+    const targetSeconds = Number(payload.target_seconds);
+    const rawOptions = Array.isArray(payload.options) ? payload.options : [];
+    const options = rawOptions.map(option => ({
+      id:String(option?.id || "").trim().slice(0, 8),
+      text:String(option?.text || "").trim().slice(0, 700),
+      explanation:String(option?.explanation || "").trim().slice(0, 900),
+      trap:String(option?.trap || "").trim().slice(0, 160),
+    }));
+    const optionIds = options.map(option => option.id);
+    const correctOptionId = String(payload.correct_option_id || "").trim().slice(0, 8);
+    const evidence = String(payload.evidence || "").trim().slice(0, 1200);
+    const trap = String(payload.trap || "").trim().slice(0, 600);
+    const rule = String(payload.rule || "").trim().slice(0, 600);
+    const method = String(payload.method || "").trim().slice(0, 600);
+    const valid = draft.status === "approved" && knownSkills.has(skill) && topic.length >= 2 && text.length >= 100 && question.length >= 10 &&
+      Number.isInteger(stars) && stars >= 1 && stars <= 5 && Number.isInteger(targetSeconds) && targetSeconds >= 15 && targetSeconds <= 600 &&
+      options.length === 4 && new Set(optionIds).size === 4 && optionIds.includes(correctOptionId) && options.every(option => option.text.length >= 2 && option.explanation.length >= 8) &&
+      evidence.length >= 8 && trap.length >= 3 && rule.length >= 8 && method.length >= 8;
+    if (!valid) return null;
+    const paragraphs = text.split(/\n\s*\n/).map(value => value.trim()).filter(Boolean).map(value => `<p>${htmlEscape(value).replace(/\n/g, "<br>")}</p>`).join("");
+    const reference = BANK.find(item => item.skill === skill);
+    return {
+      id:`draft-${draft.id}`,
+      passage_id:`draft-p-${draft.id}`,
+      skill,
+      group:reference?.group || "Contenido aprobado",
+      topic,
+      stars,
+      target_seconds:targetSeconds,
+      stimulus_kind:"text",
+      text:paragraphs,
+      question,
+      options,
+      correct_option_id:correctOptionId,
+      evidence,
+      trap,
+      rule,
+      method,
+      mirror_tags:[skill, topic, trap].filter(Boolean),
+      review_status:"approved_runtime",
+      draft_id:draft.id,
+      dynamic:true,
+    };
+  }
+
+  function addFilterOption(selector, value) {
+    const select = $(selector);
+    if (!select || !select.dataset.populated || [...select.options].some(option => option.value === value)) return;
+    const option = document.createElement("option");
+    option.value = value; option.textContent = pretty(value); select.append(option);
+  }
+
+  function addApprovedDrafts(drafts) {
+    let added = 0, rejected = 0;
+    (drafts || []).forEach(draft => {
+      const item = safeDraftExercise(draft);
+      if (!item) { rejected++; return; }
+      if (BANK.some(existing => existing.id === item.id)) return;
+      BANK.push(item); byId.set(item.id, item); added++;
+      addFilterOption("#topicFilter", item.topic);
+      addFilterOption("#skillFilter", item.skill);
+    });
+    return {added, rejected};
+  }
+
+  function removeApprovedDraft(draftId) {
+    const exerciseId = `draft-${draftId}`;
+    const index = BANK.findIndex(item => item.id === exerciseId);
+    if (index >= 0) BANK.splice(index, 1);
+  }
+
+  async function loadApprovedContent() {
+    approvedContentWarning = "";
+    try {
+      const drafts = await TLBackend.listApprovedDrafts();
+      const result = addApprovedDrafts(drafts);
+      if (result.rejected) approvedContentWarning = `${result.rejected} borradores aprobados no superaron la validación local y no se añadieron al entrenamiento.`;
+      return result;
+    } catch (error) {
+      approvedContentWarning = `No se pudo actualizar el contenido aprobado: ${TLBackend.errorMessage(error)}`;
+      return {added:0, rejected:0};
+    }
   }
 
   function tipContextKey(moment, suffix = "") {
@@ -142,6 +315,14 @@
 
   function renderHomeTip() {
     if (!$("#homeTipTitle")) return;
+    if (!homeTipsRevealed) {
+      $("#homeTipTitle").textContent = "Disponible cuando lo necesites";
+      $("#homeTipText").textContent = "No interrumpo tu lectura. Pídeme una estrategia breve para empezar.";
+      $("#tipContext").textContent = "Asistencia bajo demanda";
+      $("#requestHomeTip").classList.remove("hidden");
+      $("#tipControls").classList.add("hidden");
+      return;
+    }
     const context = {historyLength:state.history.length, dueCount:dueReviews().length};
     const slot = tipContextKey("home");
     const selected = chooseTip("home", context, slot);
@@ -150,6 +331,14 @@
     if (!homeTipDeck.length) return;
     homeTipIndex = Math.max(0, homeTipDeck.findIndex(tip => tip.id === state.prefs.tipSlots[slot]));
     paintHomeTip(false);
+  }
+
+  function revealHomeTips() {
+    homeTipsRevealed = true;
+    $("#requestHomeTip").classList.add("hidden");
+    $("#tipControls").classList.remove("hidden");
+    renderHomeTip();
+    announce(`${$("#homeTipTitle").textContent}. ${$("#homeTipText").textContent}`);
   }
 
   function paintHomeTip(announceChange = true) {
@@ -171,33 +360,91 @@
     paintHomeTip(true);
   }
 
-  function boot() {
+  function setBootProgress(value) {
     const bar = $("#loadBar");
+    const track = $("#bootProgress");
+    const bounded = Math.max(0, Math.min(100, Number(value || 0)));
+    bar.style.width = `${bounded}%`;
+    track.setAttribute("aria-valuenow", String(bounded));
+  }
+
+  function showLogin(message = "Ingresa para restaurar tu avance y mantenerlo sincronizado.") {
+    authReady = false;
+    profile = null;
+    $("#app").classList.add("hidden");
+    $("#boot").classList.remove("hidden");
+    $("#bootProgress").classList.add("hidden");
+    $("#retryBoot").classList.add("hidden");
+    $("#loginForm").classList.remove("hidden");
+    $("#bootText").textContent = message;
+    $("#loginError").classList.add("hidden");
+    $("#loginPassword").value = "";
+    $("#loginPassword").type = "password";
+    $("#togglePassword").textContent = "Ver";
+    $("#togglePassword").setAttribute("aria-label", "Ver contraseña");
+    $("#togglePassword").setAttribute("aria-pressed", "false");
+    $("#loginUser").focus();
+  }
+
+  function showLoginError(message) {
+    const error = $("#loginError");
+    error.textContent = message;
+    error.classList.remove("hidden");
+  }
+
+  async function activateAuthenticated(session) {
+    if (!session?.user || session.user.email?.toLowerCase() !== TLBackend.CONFIG.authEmail) {
+      await TLBackend.signOut().catch(() => {});
+      throw new Error("Esta cuenta no corresponde al perfil de Brenda.");
+    }
+    setBootProgress(68);
+    profile = await TLBackend.loadProfile();
+    const remote = await TLBackend.pullState();
+    if (remote?.state && Object.keys(remote.state).length) state = mergeStates(state, remote.state);
+    await loadApprovedContent();
+    state.lastSavedAt = Math.max(Number(state.lastSavedAt || 0), now());
+    try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (_) { /* Remote sync remains available. */ }
+    $("#profileName").textContent = profile.display_name || "Brenda Sofia";
+    $("#profileRole").textContent = TLBackend.canReview() ? "Estudiante · revisora de contenido" : "Progreso sincronizado";
+    $("#libraryNav").classList.toggle("hidden", !TLBackend.canReview());
+    authReady = true;
+    setBootProgress(100);
+    enterApp();
+    if (approvedContentWarning) announce(approvedContentWarning);
+    syncDirty = true;
+    scheduleSync(true);
+  }
+
+  function onAuthChange(event) {
+    if (event === "SIGNED_OUT" && authReady) {
+      if (!$("#workspace").classList.contains("hidden")) closeWorkspace(false);
+      showLogin("Sesión cerrada. Tu copia local permanece en este dispositivo.");
+    }
+  }
+
+  async function boot() {
     const text = $("#bootText");
     $("#retryBoot").classList.add("hidden");
+    $("#loginForm").classList.add("hidden");
+    $("#bootProgress").classList.remove("hidden");
     try {
-      bar.style.width = "35%";
+      setBootProgress(18);
       validateRuntimeBank();
-      bar.style.width = "68%";
+      setBootProgress(38);
       state = restore();
-      bar.style.width = "100%";
-      save();
-      if (state.accessed) enterApp();
-      else {
-        text.textContent = `${BANK.length} ejercicios listos. Tu historial se guardará únicamente en este dispositivo.`;
-        $("#accessBtn").classList.remove("hidden");
-        $("#accessBtn").focus();
-      }
+      TLBackend.initialize(onAuthChange);
+      setBootProgress(52);
+      const session = await TLBackend.restoreSession();
+      if (session) await activateAuthenticated(session);
+      else showLogin(`${BANK.length} ejercicios listos. Ingresa para restaurar tu progreso.`);
     } catch (error) {
-      text.textContent = `${error.message} Puedes reintentar sin perder tu progreso.`;
-      bar.style.width = "0";
+      text.textContent = `${TLBackend?.errorMessage?.(error) || error.message} Tu avance local no se perdió.`;
+      setBootProgress(0);
       $("#retryBoot").classList.remove("hidden");
     }
   }
 
   function enterApp() {
-    state.accessed = true;
-    save();
     $("#boot").classList.add("hidden");
     $("#app").classList.remove("hidden");
     setNav(Boolean(state.prefs.navOpen), false);
@@ -257,6 +504,7 @@
   }
 
   function showView(name, focus = true) {
+    if (name === "biblioteca" && !TLBackend.canReview()) name = "inicio";
     const target = $(`#view-${name}`) || $("#view-inicio");
     $$(".view").forEach(view => { view.classList.toggle("active", view === target); view.classList.remove("is-entering"); });
     requestAnimationFrame(() => target.classList.add("is-entering"));
@@ -267,6 +515,7 @@
     history.replaceState(null, "", `#${name}`);
     if (matchMedia("(max-width: 980px)").matches) setNav(false, false);
     refreshAll();
+    if (name === "biblioteca" && !libraryLoaded) refreshLibrary();
     if (focus) $("#main").focus();
   }
 
@@ -300,6 +549,7 @@
     renderSkills();
     renderStreak();
     renderRecommendation();
+    renderProgress();
     renderHomeTip();
     updateFilterResult();
   }
@@ -335,9 +585,11 @@
   }
 
   function populateFilters() {
+    if ($("#topicFilter").dataset.populated === "true") return;
     const add = (selector, values) => { const select = $(selector); values.forEach(value => select.insertAdjacentHTML("beforeend", `<option value="${htmlEscape(value)}">${htmlEscape(pretty(value))}</option>`)); };
     add("#topicFilter", [...new Set(BANK.map(item => item.topic))].sort());
     add("#skillFilter", [...new Set(BANK.map(item => item.skill))].sort());
+    $("#topicFilter").dataset.populated = "true";
   }
   function filteredBank() {
     const topic = $("#topicFilter").value, skill = $("#skillFilter").value, stars = Number($("#starsFilter").value || 0);
@@ -372,6 +624,174 @@
     $("#historyContent").classList.toggle("hidden", !rows.length);
     $("#historyEmpty").innerHTML = `<p class="eyebrow">Aún sin intentos</p><h2>Tu historial empieza con una respuesta</h2><p>Completa una misión para ver precisión, ritmo y habilidades practicadas.</p>`;
     $("#historyRows").innerHTML = rows.map(attempt => { const item = byId.get(attempt.exerciseId); if (!item) return ""; return `<tr><td>${dateText(attempt.at)}</td><td>${htmlEscape(attempt.mode)}</td><td>${htmlEscape(item.id)}</td><td>${htmlEscape(pretty(item.skill))}</td><td class="${attempt.correct ? "result-ok" : "result-bad"}">${attempt.correct ? (attempt.withinTime ? "Correcta a tiempo" : "Correcta fuera de tiempo") : "Incorrecta"}</td><td>${attempt.seconds}s / ${item.target_seconds}s</td></tr>`; }).join("");
+  }
+
+  function renderProgress() {
+    if (!$("#progressSummary")) return;
+    const recent = attempts();
+    const timed = recent.filter(item => item.withinTime).length;
+    const accuracy = recent.filter(item => item.correct).length;
+    const practiceDays = new Set(state.history.map(item => isoDay(item.at))).size;
+    const skills = Object.entries(weaknessBySkill()).map(([skill, value]) => ({skill, ...value, score:value.total ? Math.round(value.timed / value.total * 100) : 0})).sort((a,b) => a.score - b.score || b.total - a.total);
+    const weakest = recent.length >= 8 ? (skills.find(item => {
+      const rows = recent.filter(attempt => byId.get(attempt.exerciseId)?.skill === item.skill);
+      const uniqueExercises = new Set(rows.map(attempt => attempt.exerciseId)).size;
+      const uniqueTopics = new Set(rows.map(attempt => byId.get(attempt.exerciseId)?.topic).filter(Boolean)).size;
+      return item.total >= 3 && uniqueExercises >= 3 && uniqueTopics >= 2 && item.score < 80;
+    }) || null) : null;
+    const sevenDaysAgo = now() - 7 * DAY, fourteenDaysAgo = now() - 14 * DAY;
+    const currentWeek = state.history.filter(item => item.at >= sevenDaysAgo);
+    const priorWeek = state.history.filter(item => item.at >= fourteenDaysAgo && item.at < sevenDaysAgo);
+    const rate = rows => rows.length ? Math.round(rows.filter(item => item.withinTime).length / rows.length * 100) : null;
+    const currentRate = rate(currentWeek), priorRate = rate(priorWeek);
+    const delta = currentRate !== null && priorRate !== null ? currentRate - priorRate : null;
+    $("#progressSummary").innerHTML = [
+      ["Dominio reciente", pct(timed, recent.length), recent.length ? `${timed} de ${recent.length} correctas a tiempo` : "Sin intentos aún"],
+      ["Precisión", pct(accuracy, recent.length), "Últimos 50 primeros intentos"],
+      ["Constancia", `${practiceDays} ${practiceDays === 1 ? "día" : "días"}`, `${state.sessions.length} sesiones terminadas`],
+      ["Cambio semanal", delta === null ? "—" : `${delta >= 0 ? "+" : ""}${delta} pts`, delta === null ? "Falta una semana comparable" : "Aciertos a tiempo vs. semana anterior"],
+    ].map(([label,value,detail]) => `<article><span>${label}</span><b>${value}</b><small>${detail}</small></article>`).join("");
+
+    const skillRows = skills.length ? skills : [...new Set(BANK.map(item => item.skill))].slice(0, 6).map(skill => ({skill,total:0,score:0}));
+    $("#progressSkills").innerHTML = skillRows.slice(0, 8).map(item => `<article><div><b>${htmlEscape(pretty(item.skill))}</b><span>${item.total ? `${item.score}% a tiempo · ${item.total} ${item.total === 1 ? "intento" : "intentos"}` : "Sin línea base"}</span></div><div class="mastery-track" role="progressbar" aria-label="${htmlEscape(pretty(item.skill))}: ${item.score}%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${item.score}"><i style="width:${item.score}%"></i></div></article>`).join("");
+
+    if (weakest) {
+      const weakAttempts = state.history.filter(attempt => byId.get(attempt.exerciseId)?.skill === weakest.skill);
+      const late = weakAttempts.filter(attempt => attempt.correct && !attempt.withinTime).length;
+      const wrong = weakAttempts.filter(attempt => !attempt.correct).length;
+      const traps = {};
+      weakAttempts.filter(attempt => !attempt.correct).forEach(attempt => {
+        const exercise = byId.get(attempt.exerciseId);
+        const chosen = exercise?.options.find(option => option.id === attempt.optionId);
+        const trap = chosen?.trap || exercise?.trap;
+        if (trap) traps[trap] = (traps[trap] || 0) + 1;
+      });
+      const recurringTrap = Object.entries(traps).sort((a,b) => b[1]-a[1])[0];
+      $("#patternTitle").textContent = `${pretty(weakest.skill)} pide refuerzo`;
+      $("#patternText").textContent = wrong >= late ? "La oportunidad principal está en sostener la elección con evidencia." : "Comprendes la habilidad, pero la relectura está consumiendo tiempo.";
+      $("#patternEvidence").innerHTML = `<span>${wrong} errores</span><span>${late} aciertos lentos</span>${recurringTrap ? `<span>Trampa recurrente · ${htmlEscape(recurringTrap[0])}</span>` : ""}`;
+      $("#progressAction").dataset.skill = weakest.skill;
+      $("#progressAction").textContent = `Practicar ${pretty(weakest.skill)}`;
+    } else {
+      const baselineReady = recent.length >= 8;
+      $("#patternTitle").textContent = baselineReady ? "Sin una debilidad dominante" : "Aún creando línea base";
+      $("#patternText").textContent = baselineReady ? "Mantén variedad de habilidades y temas; todavía no hay una señal consistente que justifique concentrar la práctica." : `Completa ${8 - recent.length} ${8 - recent.length === 1 ? "caso más" : "casos más"} para activar una primera recomendación basada en patrón.`;
+      $("#patternEvidence").innerHTML = baselineReady ? "<span>Señal actual · práctica mixta</span>" : `<span>Línea base · ${recent.length} de 8 intentos</span>`;
+      delete $("#progressAction").dataset.skill;
+      $("#progressAction").textContent = "Comenzar misión";
+    }
+
+    const sessions = state.sessions.slice(-6).reverse();
+    $("#progressSessions").innerHTML = sessions.length ? sessions.map(session => {
+      const results = Object.values(session.responses || {});
+      const correctCount = results.filter(item => item.correct).length;
+      const timedCount = results.filter(item => item.withinTime).length;
+      return `<article><time datetime="${new Date(session.completedAt || session.startedAt).toISOString()}">${new Intl.DateTimeFormat("es-PE", {day:"2-digit", month:"short"}).format(new Date(session.completedAt || session.startedAt))}</time><div><b>${htmlEscape(session.label || session.mode)}</b><span>${correctCount}/${results.length || session.resultCount || 0} correctas · ${timedCount} en meta</span></div><strong>${pct(timedCount, results.length || session.resultCount || 0)}</strong></article>`;
+    }).join("") : `<div class="inline-state"><b>Tu primera sesión aparecerá aquí.</b><span>El orden y la semilla quedan guardados para reproducir el resultado.</span></div>`;
+  }
+
+  const MD_FRONTMATTER_KEYS = ["version", "title", "language", "processed_at", "topics", "skills", "rights", "preprocessed_by_ai"];
+  const MD_SECTIONS = ["Resumen", "Contenido normalizado", "Evidencias", "Conceptos clave", "Restricciones de uso"];
+
+  async function validateMarkdownFile(file) {
+    const checks = [];
+    const add = (ok, label) => checks.push({ok, label});
+    add(Boolean(file) && /\.md$/i.test(file?.name || ""), "Extensión .md");
+    add(Boolean(file) && file.size > 0 && file.size <= 204800, "Tamaño entre 1 B y 200 KiB");
+    let markdown = "";
+    if (file) {
+      try { markdown = await file.text(); }
+      catch (_) { add(false, "Lectura UTF-8 válida"); }
+    }
+    add(Boolean(markdown) && !markdown.includes("\0"), "Texto legible y sin bytes NUL");
+    const frontmatter = markdown.match(/^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+    add(Boolean(frontmatter), "Frontmatter YAML delimitado por ---");
+    const source = frontmatter?.[1] || "";
+    MD_FRONTMATTER_KEYS.forEach(key => add(new RegExp(`^${key}\\s*:`, "mi").test(source), `Campo ${key}`));
+    add(/^preprocessed_by_ai\s*:\s*true\s*$/mi.test(source), "preprocessed_by_ai: true");
+    MD_SECTIONS.forEach(section => add(new RegExp(`^##\\s+${section.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "mi").test(markdown), `Sección ${section}`));
+    return {ok:checks.every(check => check.ok), checks, markdown};
+  }
+
+  function paintMarkdownChecks(result, file) {
+    $("#mdFileHelp").textContent = file ? `${file.name} · ${Math.ceil(file.size / 1024)} KiB` : "Ningún archivo seleccionado";
+    $("#mdValidation").innerHTML = result?.checks?.map(check => `<span class="${check.ok ? "valid" : "invalid"}">${check.ok ? "✓" : "×"} ${htmlEscape(check.label)}</span>`).join("") || "";
+    $("#importMd").disabled = !result?.ok;
+  }
+
+  async function selectMarkdown() {
+    const file = $("#mdFile").files?.[0] || null;
+    selectedMarkdown = null;
+    $("#importError").classList.add("hidden");
+    if (!file) { paintMarkdownChecks(null, null); return; }
+    $("#mdFileHelp").textContent = "Validando archivo…";
+    const result = await validateMarkdownFile(file);
+    selectedMarkdown = result.ok ? {file, markdown:result.markdown} : null;
+    paintMarkdownChecks(result, file);
+  }
+
+  const importStatusLabel = status => ({validated:"Validado",generating:"Generando",review_required:"Revisión requerida",ready_without_ai:"Listo sin IA",rejected:"Rechazado",failed:"Falló"})[status] || status;
+
+  function renderLibrary(imports, drafts) {
+    $("#libraryState").classList.add("hidden");
+    $("#importsList").innerHTML = imports.length ? `<div class="library-subhead"><h3>Importaciones</h3><span>${imports.length} recientes</span></div>${imports.slice(0, 8).map(item => `<article class="import-row"><div><b>${htmlEscape(item.title || item.file_name)}</b><span>${htmlEscape(item.file_name)} · ${dateText(item.created_at)}</span></div><strong data-status="${htmlEscape(item.status)}">${htmlEscape(importStatusLabel(item.status))}</strong></article>`).join("")}` : `<div class="inline-state"><b>Aún no hay importaciones.</b><span>Un archivo válido creará una fuente y borradores separados.</span></div>`;
+    $("#draftsList").innerHTML = drafts.length ? `<div class="library-subhead"><h3>Borradores</h3><span>${drafts.length} pendientes o revisados</span></div>${drafts.map(draft => {
+      const payload = draft.payload || {};
+      const question = payload.question || payload.title || `Borrador ${draft.ordinal}`;
+      const skill = payload.skill || payload.habilidad || "Habilidad por confirmar";
+      const validation = draft.validation && typeof draft.validation === "object" ? Object.values(draft.validation).filter(Boolean).length : 0;
+      return `<article class="draft-row" data-draft="${htmlEscape(draft.id)}"><div class="draft-head"><div><span>Borrador ${draft.ordinal} · ${htmlEscape(skill)}</span><h3>${htmlEscape(question)}</h3></div><small>${htmlEscape(draft.model || "generación por reglas")}</small></div><details><summary>Revisar contenido estructurado</summary><pre>${htmlEscape(JSON.stringify(payload, null, 2))}</pre></details><div class="draft-review"><label>Estado<select class="draft-status"><option value="needs_review" ${draft.status === "needs_review" ? "selected" : ""}>Necesita revisión</option><option value="approved" ${draft.status === "approved" ? "selected" : ""}>Aprobado</option><option value="rejected" ${draft.status === "rejected" ? "selected" : ""}>Rechazado</option></select></label><label>Nota de revisión<textarea class="draft-note" rows="2" maxlength="1200" placeholder="Evidencia o ajuste necesario">${htmlEscape(draft.reviewer_note || "")}</textarea></label><button class="button compact save-draft" type="button">Guardar revisión</button></div><small>${validation ? `${validation} señales de validación registradas` : "Validación estructural pendiente de revisar"}</small></article>`;
+    }).join("")}` : `<div class="inline-state"><b>No hay borradores.</b><span>La importación nunca publica ejercicios directamente.</span></div>`;
+    $$(".save-draft").forEach(button => button.addEventListener("click", async () => {
+      const row = button.closest("[data-draft]");
+      button.disabled = true;
+      button.textContent = "Guardando…";
+      try {
+        const status = $(".draft-status", row).value;
+        await TLBackend.updateDraft(row.dataset.draft, status, $(".draft-note", row).value);
+        if (status === "approved") {
+          draft.status = "approved";
+          const loaded = addApprovedDrafts([draft]);
+          if (loaded.added) refreshAll();
+        } else { draft.status = status; removeApprovedDraft(draft.id); refreshAll(); }
+        button.textContent = "Guardado";
+        announce("Revisión guardada. El borrador no fue publicado.");
+      } catch (error) {
+        button.textContent = "Reintentar";
+        announce(TLBackend.errorMessage(error));
+      } finally { window.setTimeout(() => { button.disabled = false; if (button.textContent === "Guardado") button.textContent = "Guardar revisión"; }, 1200); }
+    }));
+  }
+
+  async function refreshLibrary() {
+    if (!TLBackend.canReview()) return;
+    const stateNode = $("#libraryState");
+    stateNode.classList.remove("hidden");
+    stateNode.innerHTML = "<b>Cargando cola editorial…</b><span>Consultando tus importaciones y borradores.</span>";
+    $("#refreshLibrary").disabled = true;
+    try {
+      const data = await TLBackend.listLibrary();
+      renderLibrary(data.imports, data.drafts);
+      libraryLoaded = true;
+    } catch (error) {
+      stateNode.innerHTML = `<b>No se pudo cargar la Biblioteca.</b><span>${htmlEscape(TLBackend.errorMessage(error))}</span>`;
+    } finally { $("#refreshLibrary").disabled = false; }
+  }
+
+  async function importMarkdown(event) {
+    event.preventDefault();
+    if (!selectedMarkdown || !TLBackend.canReview()) return;
+    const button = $("#importMd"), errorNode = $("#importError");
+    button.disabled = true; button.textContent = "Procesando…"; errorNode.classList.add("hidden");
+    try {
+      const result = await TLBackend.ingestMarkdown(selectedMarkdown.file.name, selectedMarkdown.markdown);
+      $("#mdImportForm").reset(); selectedMarkdown = null; paintMarkdownChecks(null, null);
+      announce(result.message || `${result.drafts?.length || 0} borradores generados para revisión.`);
+      await refreshLibrary();
+    } catch (error) {
+      errorNode.textContent = TLBackend.errorMessage(error);
+      errorNode.classList.remove("hidden");
+    } finally { button.textContent = "Validar y preparar"; button.disabled = !selectedMarkdown; }
   }
 
   function makeSelection(pool, count, seed, mode) {
@@ -546,13 +966,93 @@
     const problematic = !response.correct || !response.withinTime;
     const tipContext = {response, skill:item.skill, trap:chosen?.trap || item.trap, skillErrors:state.history.filter(attempt => byId.get(attempt.exerciseId)?.skill === item.skill && !attempt.correct).length};
     const coach = problematic ? chooseTip("feedback", tipContext, tipContextKey("feedback", `${active.id}-${item.id}`)) : null;
-    const coachMarkup = coach ? `<aside class="coach-tip"><img src="assets/aecodito.webp" width="58" height="58" loading="lazy" decoding="async" alt=""><div><p class="eyebrow">Aecodito observa</p><h3>${htmlEscape(coach.title)}</h3><p>${htmlEscape(tipText(coach, tipContext))}</p></div></aside>` : "";
+    const coachMarkup = coach ? `<aside class="coach-tip" id="feedbackCoach" aria-live="polite"><img src="assets/aecodito.webp" width="58" height="58" loading="lazy" decoding="async" alt=""><div><p class="eyebrow">Aecodito observa <span id="feedbackCoachSource">· guía local</span></p><h3 id="feedbackCoachTitle">${htmlEscape(coach.title)}</h3><p id="feedbackCoachText">${htmlEscape(tipText(coach, tipContext))}</p><small id="feedbackCoachAction"></small></div></aside>` : "";
     $("#feedback").innerHTML = `<div class="verdict ${response.correct ? "good" : "bad"}"><span>${response.correct ? "✓" : "×"}</span><div><h2>${title}</h2><p>${secondsLabel}</p></div></div><div class="feedback-grid"><section class="feedback-block evidence"><h3>Evidencia</h3><p>${htmlEscape(item.evidence)}</p></section><section class="feedback-block diagnostic"><h3>Diagnóstico de la elección</h3><p>${htmlEscape(diagnostic)}</p></section><section class="feedback-block"><h3>Regla rápida</h3><p>${htmlEscape(item.rule)}</p></section></div><div class="mirror-action"><p><b>Caso parecido, texto distinto.</b><br>Aplica la misma regla en un tema diferente.</p><button class="button" id="mirrorBtn" type="button">Practicar caso espejo</button></div>${coachMarkup}<details class="feedback-more"><summary>Ver método y descarte de alternativas</summary><div class="feedback-more-grid"><section class="feedback-block"><h3>Método</h3><p>${htmlEscape(item.method)}</p></section><section class="feedback-block discard-list"><h3>Por qué se descartan</h3>${discards}</section></div></details>`;
     $("#feedback").classList.remove("hidden");
     $("#feedback").classList.add("revealed");
     window.setTimeout(() => $("#feedback").classList.remove("revealed"), 200);
     $("#mirrorBtn").addEventListener("click", () => startMirror(item));
+    if (coach) enhanceFeedbackCoach(item, response);
     announce(title);
+  }
+
+  function coachRequest(item, response, intent = "strategy", customQuestion = "") {
+    const exercise = {
+      id: item.id,
+      skill: item.skill,
+      topic: item.topic,
+      question: customQuestion ? `Consulta de Brenda: ${customQuestion}\nEjercicio de referencia: ${item.question}` : item.question,
+      text: String(item.text || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
+      evidence: item.evidence,
+      rule: item.rule,
+      method: item.method,
+    };
+    const attempt = response ? {
+      answered: true,
+      correct: Boolean(response.correct),
+      within_target: Boolean(response.withinTime),
+      seconds: Number(response.seconds || 0),
+      target_seconds: item.target_seconds,
+      selected_trap: item.options.find(option => option.id === response.optionId)?.trap || item.trap || "",
+    } : {answered:false, correct:false, within_target:false, seconds:0, target_seconds:item.target_seconds, selected_trap:""};
+    return {intent, exercise, attempt, session_id:active?.id || null};
+  }
+
+  async function enhanceFeedbackCoach(item, response) {
+    const container = $("#feedbackCoach");
+    if (!container || !authReady || !navigator.onLine) return;
+    container.classList.add("is-loading");
+    try {
+      const result = await TLBackend.coach(coachRequest(item, response, response.correct ? "strategy" : "explain"));
+      if (!$("#feedbackCoach") || !active || currentExercise()?.id !== item.id) return;
+      $("#feedbackCoachTitle").textContent = result.reply.title;
+      $("#feedbackCoachText").textContent = result.reply.message;
+      $("#feedbackCoachAction").textContent = result.reply.action ? `Acción: ${result.reply.action}` : "";
+      $("#feedbackCoachSource").textContent = result.source === "openai" ? "· respuesta IA" : "· guía adaptativa";
+    } catch (_) { /* The deterministic tip is already visible. */ }
+    finally { $("#feedbackCoach")?.classList.remove("is-loading"); }
+  }
+
+  function coachReferenceExercise() {
+    if (active && active.mode !== "simulation") return currentExercise();
+    const weak = Object.entries(weaknessBySkill()).filter(([,value]) => value.total >= 2).sort((a,b) => a[1].timed/a[1].total - b[1].timed/b[1].total)[0]?.[0];
+    return BANK.find(item => item.skill === weak) || BANK[0];
+  }
+
+  function openCoachDialog() {
+    coachReturnFocus = document.activeElement;
+    $("#coachError").classList.add("hidden");
+    $("#coachResponse").classList.add("hidden");
+    $("#coachResponse").innerHTML = "";
+    $("#coachQuestion").value = "";
+    $("#coachDialog").showModal();
+    $("#coachQuestion").focus();
+  }
+
+  function closeCoachDialog() {
+    $("#coachDialog").close();
+    if (coachReturnFocus instanceof HTMLElement) coachReturnFocus.focus();
+    coachReturnFocus = null;
+  }
+
+  async function submitCoach(event) {
+    event.preventDefault();
+    const question = $("#coachQuestion").value.trim();
+    if (!question) { $("#coachQuestion").focus(); return; }
+    const button = $("#coachSubmit"), responseNode = $("#coachResponse"), errorNode = $("#coachError");
+    const item = coachReferenceExercise();
+    button.disabled = true; button.textContent = "Pensando…"; errorNode.classList.add("hidden"); responseNode.classList.add("hidden");
+    try {
+      const result = await TLBackend.coach(coachRequest(item, null, "strategy", question));
+      responseNode.innerHTML = `<p class="eyebrow">${result.source === "openai" ? "Respuesta IA" : "Guía adaptativa"}</p><h3>${htmlEscape(result.reply.title)}</h3><p>${htmlEscape(result.reply.message)}</p><strong>${htmlEscape(result.reply.action)}</strong>`;
+    } catch (error) {
+      responseNode.innerHTML = `<p class="eyebrow">Guía local · servidor no disponible</p><h3>Vuelve a una evidencia concreta</h3><p>${htmlEscape(item.rule || "Nombra la tarea, localiza una frase decisiva y contrasta dos opciones.")}</p><strong>Acción: aplica esta regla en un caso y vuelve a intentarlo.</strong>`;
+      errorNode.textContent = "Aecodito usó el modo local porque la IA no respondió.";
+      errorNode.classList.remove("hidden");
+    } finally {
+      responseNode.classList.remove("hidden");
+      button.disabled = false; button.textContent = "Pedir otra recomendación";
+    }
   }
   function findMirror(source) {
     const recent = new Set([...state.recentIds, ...active.order]);
@@ -640,6 +1140,16 @@
     document.body.style.overflow = "";
     if (restoreFocus && lastFocus instanceof HTMLElement) lastFocus.focus();
   }
+  function trapWorkspaceFocus(event) {
+    if (event.key !== "Tab" || $("#workspace").classList.contains("hidden")) return;
+    const focusable = $$('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])', $("#workspace"))
+      .filter(node => node.getClientRects().length && !node.closest("[hidden], .hidden"));
+    if (!focusable.length) return;
+    const first = focusable[0], last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    else if (!$("#workspace").contains(document.activeElement)) { event.preventDefault(); first.focus(); }
+  }
   function openConfirm({eyebrow, title, text, cancel, accept, onAccept}) {
     confirmReturnFocus = document.activeElement;
     $("#confirmDialog .eyebrow").textContent = eyebrow;
@@ -663,10 +1173,10 @@
     openConfirm({
       eyebrow: "Antes de salir",
       title: active.mode === "simulation" ? "¿Pausar el simulacro?" : "¿Pausar la sesión?",
-      text: "Tu orden, respuestas y posición se guardarán en este dispositivo.",
+      text: "Tu orden, respuestas y posición se guardarán en tu cuenta y conservarán una copia local.",
       cancel: "Seguir entrenando",
       accept: "Pausar y salir",
-      onAccept: () => { state.activeSession = active; save(); closeWorkspace(); active = null; },
+      onAccept: () => { state.activeSession = active; save(); closeWorkspace(); active = null; refreshAll(); },
     });
   }
   function submitSimulation() {
@@ -683,25 +1193,61 @@
   }
   function updateNetwork() {
     const online = navigator.onLine;
-    $("#onlineState").textContent = online ? "Progreso local activo" : "Sin conexión · sesión activa";
-    $("#onlineState").classList.toggle("offline", !online);
+    if (!online) setSyncStatus("offline", "Sin conexión · guardado local");
+    else if (authReady && syncDirty) flushSync();
+    else if (authReady) setSyncStatus("synced", syncedLabel(state.lastSavedAt || now()));
   }
 
-  $("#accessBtn").addEventListener("click", enterApp);
+  $("#loginForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = $("#loginBtn");
+    button.disabled = true; button.textContent = "Verificando…"; $("#loginError").classList.add("hidden");
+    try {
+      const session = await TLBackend.signIn($("#loginUser").value, $("#loginPassword").value);
+      $("#loginForm").classList.add("hidden"); $("#bootProgress").classList.remove("hidden"); setBootProgress(58);
+      await activateAuthenticated(session);
+    } catch (error) {
+      $("#loginForm").classList.remove("hidden"); $("#bootProgress").classList.add("hidden");
+      showLoginError(TLBackend.errorMessage(error));
+      $("#loginPassword").select();
+    } finally { button.disabled = false; button.textContent = "Ingresar a mi progreso"; }
+  });
+  $("#togglePassword").addEventListener("click", () => {
+    const input = $("#loginPassword"), control = $("#togglePassword");
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    control.textContent = show ? "Ocultar" : "Ver";
+    control.setAttribute("aria-label", show ? "Ocultar contraseña" : "Ver contraseña");
+    control.setAttribute("aria-pressed", String(show));
+    input.focus();
+  });
   $("#retryBoot").addEventListener("click", boot);
+  $("#logoutBtn").addEventListener("click", async () => {
+    $("#logoutBtn").disabled = true;
+    try { await flushSync(); await TLBackend.signOut(); }
+    catch (error) { announce(TLBackend.errorMessage(error)); }
+    finally { $("#logoutBtn").disabled = false; }
+  });
   $("#showNav").addEventListener("click", () => setNav(true));
   $("#hideNav").addEventListener("click", () => setNav(false));
   $("#navBackdrop").addEventListener("click", () => setNav(false));
   $$("[data-view]").forEach(control => control.addEventListener("click", event => { event.preventDefault(); showView(control.dataset.view); }));
   $("#startMission").addEventListener("click", () => state.activeSession ? restoreActive() : startSession("daily", BANK, 10, "Misión diaria"));
   $("#nextAction").addEventListener("click", () => dueReviews().length ? showView("repaso") : startSession("daily", BANK, 10, "Misión diaria"));
+  $("#requestHomeTip").addEventListener("click", revealHomeTips);
   $("#tipPrev").addEventListener("click", () => cycleHomeTip(-1));
   $("#tipNext").addEventListener("click", () => cycleHomeTip(1));
+  $("#progressAction").addEventListener("click", () => {
+    const skill = $("#progressAction").dataset.skill;
+    if (skill) startSession("skill", BANK.filter(item => item.skill === skill), 5, `Refuerzo · ${pretty(skill)}`);
+    else startSession("daily", BANK, 10, "Misión diaria");
+  });
   ["#topicFilter", "#skillFilter", "#starsFilter", "#countFilter"].forEach(selector => $(selector).addEventListener("change", updateFilterResult));
   $("#startFiltered").addEventListener("click", () => startSession("training", filteredBank(), Number($("#countFilter").value), "Entrenamiento dirigido"));
   $("#startReview").addEventListener("click", () => startSession("review", dueReviews().map(id => byId.get(id)), Math.min(10, dueReviews().length), "Repaso inteligente"));
   $$(".sim-start").forEach(button => button.addEventListener("click", () => startSession("simulation", BANK, Number(button.dataset.size), `Simulacro ${button.dataset.size}`)));
   $("#closeWorkspace").addEventListener("click", askToPause);
+  $("#workspace").addEventListener("keydown", trapWorkspaceFocus);
   $("#nextQuestion").addEventListener("click", nextQuestion);
   $("#prevQuestion").addEventListener("click", () => { if (active.index > 0) { active.index--; renderExercise(); } });
   $("#flagQuestion").addEventListener("click", () => { const id = currentExercise().id; active.flags = active.flags.includes(id) ? active.flags.filter(value => value !== id) : [...active.flags, id]; renderExercise(); });
@@ -712,12 +1258,20 @@
   $("#confirmDialog").addEventListener("cancel", event => { event.preventDefault(); closeConfirm(); });
   $("#acceptConfirm").addEventListener("click", () => { const action = confirmAction; const focusTarget = confirmReturnFocus; $("#confirmDialog").close(); confirmAction = null; confirmReturnFocus = null; if (focusTarget instanceof HTMLElement) focusTarget.focus(); if (action) action(); });
   $("#closeSummary").addEventListener("click", () => { $("#summaryDialog").close(); showView("inicio"); });
+  $("#syncState").addEventListener("click", () => { syncDirty = true; scheduleSync(true); });
+  $("#openCoach").addEventListener("click", openCoachDialog);
+  $("#closeCoach").addEventListener("click", closeCoachDialog);
+  $("#coachDialog").addEventListener("cancel", event => { event.preventDefault(); closeCoachDialog(); });
+  $("#coachForm").addEventListener("submit", submitCoach);
+  $("#mdFile").addEventListener("change", selectMarkdown);
+  $("#mdImportForm").addEventListener("submit", importMarkdown);
+  $("#refreshLibrary").addEventListener("click", refreshLibrary);
   window.addEventListener("online", updateNetwork); window.addEventListener("offline", updateNetwork); updateNetwork();
   window.addEventListener("resize", () => { if (!matchMedia("(max-width: 980px)").matches) $("#app").classList.remove("nav-open"); syncSessionMapForViewport(); });
   document.addEventListener("keydown", event => {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.key === "Escape") {
-      if ($("#confirmDialog").open || $("#summaryDialog").open) return;
+      if ($("#confirmDialog").open || $("#summaryDialog").open || $("#coachDialog").open) return;
       if (!$("#workspace").classList.contains("hidden")) { event.preventDefault(); if (isSessionMapOpen()) setSessionMap(false); else askToPause(); return; }
       if ($("#app").classList.contains("nav-open")) setNav(false);
       return;
@@ -726,5 +1280,5 @@
     const index = "ABCD".indexOf(event.key.toUpperCase()) >= 0 ? "ABCD".indexOf(event.key.toUpperCase()) : "1234".indexOf(event.key);
     if (index >= 0) { event.preventDefault(); const option = visualOptions(currentExercise())[index]; if (option) answer(option.id); }
   });
-  boot();
+  window.addEventListener("DOMContentLoaded", boot, {once:true});
 })();

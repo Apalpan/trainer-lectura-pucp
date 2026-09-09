@@ -44,15 +44,16 @@ Los componentes consumen roles semanticos y conservan estos valores sRGB como fa
 
 ## Componentes y estados
 
-- Acceso local veraz: `Continuar como Brenda Sofia`; no solicita contrasena.
+- Acceso privado real con usuario y contraseña gestionados por Supabase Auth; no simula autenticación local.
 - Inicio como vista predeterminada con una mision principal y recomendacion concreta.
 - Navegacion lateral ocultable en escritorio y drawer cerrable en movil, con reapertura por teclado.
 - Workspace con cierre visible, Escape, foco restaurado y progreso preservado.
-- Estados reales: carga del banco, vacio, error recuperable, guardado, offline, seleccionado, correcto, incorrecto, fuera de tiempo y simulacro pendiente.
+- Estados reales: carga del banco, autenticando, sincronizando, sincronizado, pendiente, offline, vacío, error recuperable, seleccionado, correcto, incorrecto, fuera de tiempo y simulacro pendiente.
 - Visualizaciones propias simples para preguntas de datos; todo visual significativo incluye alternativa textual.
 - Aecodito aparece en acceso, consejo de Inicio, feedback o resumen; nunca compite con el estímulo ni aparece durante un simulacro activo.
 - El tip visible es una sola acción observable y mantiene enfriamiento para no repetirse en tres sesiones.
 - En móvil, el feedback conserva la decisión inmediata y repliega método y descartes en un `details` accesible.
+- Progreso convierte datos en próxima acción; Biblioteca separa carga, validación, generación y revisión editorial.
 
 ## Movimiento
 

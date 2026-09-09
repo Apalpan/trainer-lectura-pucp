@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f6f8fc">
-  <title>TrainerLectura · velocidad y comprensión</title>
-  <meta name="description" content="Entrenamiento independiente de lectura: variedad, velocidad, evidencia y repaso inteligente.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%23087A5B'/><path d='M18 17h18c6 0 10 4 10 10v20H28c-6 0-10-4-10-10V17Z' fill='white'/><path d='M28 17v30' stroke='%23087A5B' stroke-width='3'/></svg>">
+  <meta name="theme-color" content="#fbf9ff">
+  <title>TrainerLectura · práctica con criterio</title>
+  <meta name="description" content="Práctica personal de lectura con casos variados, evidencia y repaso inteligente.">
+  <link rel="icon" href="assets/trainerlectura-mark.svg" type="image/svg+xml">
   <style>__CSS__</style>
 </head>
 <body>
@@ -14,21 +14,31 @@
   <div id="announcer" class="sr-only" aria-live="polite"></div>
   <section id="boot" class="gate" aria-labelledby="bootTitle">
     <div class="gate-card">
-      <div class="logo" aria-label="TrainerLectura"><span aria-hidden="true">TL</span></div>
-      <p class="eyebrow">Entrenamiento personal · datos en este dispositivo</p>
-      <h1 id="bootTitle">Lee con criterio.<br><em>Decide con ritmo.</em></h1>
-      <p id="bootText">Preparando el banco de ejercicios y restaurando tu avance…</p>
-      <div class="load-track" role="progressbar" aria-label="Preparando aplicación"><i id="loadBar"></i></div>
-      <button id="accessBtn" class="button primary hidden" type="button">Continuar como Brenda Sofia</button>
-      <button id="retryBoot" class="button hidden" type="button">Reintentar carga</button>
-      <small>Acceso local, sin contraseña ni cuenta en línea. No es una aplicación oficial de la PUCP.</small>
+      <div class="gate-copy">
+        <div class="gate-brand">
+          <span class="brand-mark-stage"><img class="gate-brand-mark" src="assets/trainerlectura-mark.svg" width="76" height="76" alt=""></span>
+          <span><b>TrainerLectura</b><small>Edición personal</small></span>
+        </div>
+        <p class="eyebrow">Tu sesión de lectura · datos en este dispositivo</p>
+        <h1 id="bootTitle">Lee con criterio.<br><em>Decide con ritmo.</em></h1>
+        <p id="bootText">Preparando casos y restaurando tu avance…</p>
+        <div class="load-track" role="progressbar" aria-label="Preparando aplicación"><i id="loadBar"></i></div>
+        <button id="accessBtn" class="button primary hidden" type="button">Continuar como Brenda Sofia</button>
+        <button id="retryBoot" class="button hidden" type="button">Reintentar carga</button>
+        <small class="local-note">Acceso local, sin contraseña ni cuenta en línea. Entrenamiento independiente, no oficial PUCP.</small>
+      </div>
+      <aside class="gate-companion" aria-label="Bienvenida de Aecodito">
+        <div class="companion-orbit" aria-hidden="true"><span></span><span></span><span></span></div>
+        <img src="assets/aecodito.webp" width="512" height="512" loading="eager" decoding="async" alt="Aecodito, mascota guía de la sesión">
+        <div class="companion-note"><span aria-hidden="true">✦</span><p><b>Una misión a la vez.</b><br>Observa la evidencia antes de elegir.</p></div>
+      </aside>
     </div>
   </section>
 
   <div id="app" class="app hidden">
     <aside id="sidebar" class="sidebar" aria-label="Navegación principal">
       <div class="sidebar-head">
-        <a class="wordmark" href="#inicio" data-view="inicio" aria-label="TrainerLectura, ir a Inicio"><span>TL</span><b>Trainer<em>Lectura</em></b></a>
+        <a class="wordmark" href="#inicio" data-view="inicio" aria-label="TrainerLectura, ir a Inicio"><img src="assets/trainerlectura-mark.svg" width="40" height="40" alt=""><b>Trainer<em>Lectura</em></b></a>
         <button id="hideNav" class="icon-button" type="button" aria-label="Ocultar navegación" title="Ocultar navegación">×</button>
       </div>
       <nav id="nav">
@@ -51,12 +61,16 @@
       </header>
       <main id="main" tabindex="-1">
         <section id="view-inicio" class="view active" data-title="Inicio" data-eyebrow="Tu preparación de hoy">
-          <div class="welcome"><div><p class="eyebrow">Hola, Brenda Sofia</p><h1>La velocidad mejora cuando <em>reconoces la trampa</em>.</h1><p id="homeLead">Tu misión prioriza casos nuevos y refuerza lo que más te cuesta.</p></div><div class="today"><span>Racha de práctica</span><b id="streak">0 días</b><small id="lastPractice">Empieza hoy</small></div></div>
+          <div class="welcome"><div><p class="eyebrow">Hola, Brenda Sofia</p><h1>Una lectura precisa empieza por <em>reconocer la intención</em>.</h1><p id="homeLead">Tu misión combina casos nuevos con la habilidad que hoy merece más atención.</p></div><div class="today"><span>Racha de práctica</span><b id="streak">0 días</b><small id="lastPractice">Empieza hoy</small></div></div>
           <div class="home-grid">
-            <article class="mission-card"><div class="section-head"><div><p class="eyebrow">Misión recomendada</p><h2>Misión diaria adaptativa</h2></div><span class="count">10 casos</span></div><p id="missionReason">Una mezcla de preguntas inéditas, debilidades y velocidad.</p><div class="mission-meta"><span>≈ 14 min</span><span id="newEstimate">Mayormente inéditos</span><span>Feedback inmediato</span></div><button id="startMission" class="button primary" type="button">Comenzar misión <span aria-hidden="true">→</span></button></article>
-            <aside class="tip-card"><p class="eyebrow">Consejo de ritmo</p><h3>Primero ubica qué te piden</h3><p>Lee la pregunta antes de comparar alternativas. La meta no es correr: es evitar releer sin propósito.</p></aside>
+            <article class="mission-card"><div class="section-head"><div><p class="eyebrow">Misión recomendada</p><h2>Misión diaria adaptativa</h2></div><span class="count">10 casos</span></div><p id="missionReason">Una mezcla de preguntas inéditas y refuerzo donde más lo necesitas.</p><div class="mission-meta"><span>≈ 14 min</span><span id="newEstimate">Mayormente inéditos</span><span>Feedback inmediato</span></div><button id="startMission" class="button primary" type="button">Comenzar misión <span aria-hidden="true">→</span></button></article>
+            <aside class="tip-card" aria-labelledby="homeTipTitle">
+              <div class="tip-companion"><img src="assets/aecodito.webp" width="112" height="112" loading="lazy" decoding="async" alt=""><div><p class="eyebrow">Aecodito sugiere</p><span id="tipContext">Para esta misión</span></div></div>
+              <h3 id="homeTipTitle">Primero ubica qué te piden</h3><p id="homeTipText">Antes de leer, identifica la tarea: inferir, sintetizar o evaluar.</p>
+              <div class="tip-controls" aria-label="Explorar trucos"><button id="tipPrev" class="tip-arrow" type="button" aria-label="Truco anterior">←</button><span id="tipPosition" aria-live="polite">1 de 3</span><button id="tipNext" class="tip-arrow" type="button" aria-label="Truco siguiente">→</button></div>
+            </aside>
           </div>
-          <section class="metrics" aria-labelledby="metricTitle"><div class="section-head"><div><p class="eyebrow">Últimos 50 intentos</p><h2 id="metricTitle">Tu lectura, en evidencia</h2></div></div><div class="metric-grid"><article><span>Precisión</span><b id="metricAccuracy">—</b><small>primeros intentos</small></article><article><span>Mediana</span><b id="metricMedian">—</b><small>segundos por respuesta</small></article><article><span>Correctas a tiempo</span><b id="metricTimed">—</b><small>meta principal</small></article><article><span>Cobertura nueva</span><b id="metricCoverage">0%</b><small id="coverageDetail">0 de 300+</small></article></div></section>
+          <section class="metrics" aria-labelledby="metricTitle"><div class="section-head"><div><p class="eyebrow">Últimos 50 intentos</p><h2 id="metricTitle">Tu lectura, en evidencia</h2></div></div><div class="metric-grid"><article><span>Precisión</span><b id="metricAccuracy">—</b><small>primeros intentos</small></article><article><span>Ritmo de respuesta</span><b id="metricMedian">—</b><small>mediana en aciertos</small></article><article><span>Aciertos en meta</span><b id="metricTimed">—</b><small>dentro del tiempo objetivo</small></article><article><span>Cobertura nueva</span><b id="metricCoverage">0%</b><small id="coverageDetail">0 de 300+</small></article></div></section>
           <section class="next-card"><div><p class="eyebrow">Próximo paso</p><h2 id="nextTitle">Completa tu primera misión</h2><p id="nextText">Con diez casos podremos detectar tu primera oportunidad de mejora.</p></div><button id="nextAction" class="button" type="button">Entrenar ahora</button></section>
         </section>
 
@@ -87,7 +101,7 @@
   <section id="workspace" class="workspace hidden" role="dialog" aria-modal="true" aria-labelledby="exerciseTitle">
     <header class="workbar"><button id="closeWorkspace" class="icon-button" type="button" aria-label="Cerrar entrenamiento" title="Cerrar entrenamiento">×</button><div class="work-progress"><span id="sessionLabel">Misión diaria</span><b id="exercisePosition">1 / 10</b><div><i id="progressBar"></i></div></div><div id="globalTimer" class="global-timer hidden"><small>Simulacro</small><b>00:00</b></div><button id="toggleSessionMap" class="icon-button" type="button" aria-controls="sessionMap" aria-expanded="true" aria-label="Cerrar mapa de preguntas" title="Cerrar mapa de preguntas">▦</button></header>
     <div class="workspace-layout">
-      <main class="exercise-card"><div class="exercise-meta"><span id="exerciseTopic"></span><span id="exerciseSkill"></span><span id="exerciseStars" class="stars"></span><span id="questionTimer" class="timer"><small>Objetivo</small><b>00:00</b></span></div><article id="stimulus" class="stimulus"></article><h1 id="exerciseTitle" class="question"></h1><div id="options" class="options" role="group" aria-label="Alternativas"></div><div id="feedback" class="feedback hidden" aria-live="polite"></div><div class="work-actions"><button id="prevQuestion" class="button hidden" type="button">← Anterior</button><button id="flagQuestion" class="button hidden" type="button">Marcar para revisar</button><button id="nextQuestion" class="button primary hidden" type="button">Siguiente →</button><button id="submitSimulation" class="button primary hidden" type="button">Entregar simulacro</button></div></main>
+      <main class="exercise-card"><div class="exercise-meta"><span id="exerciseTopic"></span><span id="exerciseSkill"></span><span id="exerciseStars" class="stars"></span><span id="questionTimer" class="timer"><small>Meta</small><b>00:00</b></span></div><article id="stimulus" class="stimulus"></article><h1 id="exerciseTitle" class="question"></h1><div id="options" class="options" role="group" aria-label="Alternativas"></div><div id="feedback" class="feedback hidden" aria-live="polite"></div><div class="work-actions"><button id="prevQuestion" class="button hidden" type="button">← Anterior</button><button id="flagQuestion" class="button hidden" type="button">Marcar para revisar</button><button id="nextQuestion" class="button primary hidden" type="button">Siguiente →</button><button id="submitSimulation" class="button primary hidden" type="button">Entregar simulacro</button></div></main>
       <aside id="sessionMap" class="session-map" aria-label="Mapa de la sesión"><div class="session-map-head"><div><p class="eyebrow">Sesión actual</p><h2>Mapa de preguntas</h2></div><button id="closeSessionMap" class="icon-button" type="button" aria-label="Cerrar mapa de preguntas">×</button></div><div id="sessionDots" class="session-dots"></div><div class="legend"><span><i></i>Pendiente</span><span><i class="done"></i>Respondida</span><span><i class="flag"></i>Marcada</span></div></aside>
     </div>
   </section>

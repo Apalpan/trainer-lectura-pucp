@@ -250,7 +250,7 @@ def _stimulus(seed, index, visual=False, dialogue=False):
         ]
         return visual_forms[index % len(visual_forms)], visual_data, "visual"
     forms = [
-        f"Cuando revisó {record}, {actor} encontró un detalle que había pasado inadvertido: {support}. En vez de anunciar una solución inmediata, planteó {proposal}. La propuesta generó interés porque conecta un problema concreto con una acción verificable. Sin embargo, en la conversación insistió en que {qualifier}. El grupo acordó probar el cambio durante un periodo breve, recoger observaciones de quienes participan y discutir después si el resultado justifica mantenerlo.",
+        f"Cuando revisó {record} para analizar {subject}, {actor} encontró un detalle que había pasado inadvertido: {support}. En vez de anunciar una solución inmediata, planteó {proposal}. La propuesta generó interés porque conecta un problema concreto con una acción verificable. Sin embargo, en la conversación insistió en que {qualifier}. El grupo acordó probar el cambio durante un periodo breve, recoger observaciones de quienes participan y discutir después si el resultado justifica mantenerlo.",
         f"Una nota de trabajo sobre {subject} parte de una pregunta sencilla: ¿qué conviene hacer antes de decidir? Su responsable, {actor}, responde que conviene {proposal}. La razón presentada es que {support}. El texto no vende la medida como fórmula universal: advierte que {qualifier}. Para no convertir esa advertencia en una excusa para no actuar, propone revisar {record}, comparar el antes y el después, y publicar el criterio con el que se evaluará la experiencia.",
         f"Durante una visita vinculada con {subject}, {actor} observó que varias personas discutían sin contar con el mismo registro. Entonces mostró {record} y explicó que {support}. A partir de ese hallazgo defendió {proposal}. Su intervención no busca imponer una respuesta cerrada, sino ordenar la discusión: reconoce que {qualifier}. El cierre del informe pide ensayar la alternativa, documentar sus efectos y corregirla si las nuevas evidencias contradicen la expectativa inicial.",
         f"El debate sobre {subject} suele reducirse a una elección apresurada. Frente a ello, {actor} propone {proposal}. Según su argumento, {support}. Esa relación es el núcleo de su propuesta, no una promesa de éxito automático. De hecho, aclara que {qualifier}. El documento recomienda conservar {record}, invitar a quienes usan el servicio a revisar los resultados y distinguir entre un dato útil y una conclusión que todavía requiere contraste.",
@@ -362,8 +362,8 @@ def _content(skill, seed, passage_text, visual):
     elif skill == "Reforzamiento":
         wrongs = [
             f"Un participante dice que le parece conveniente {proposal}, pero no ofrece datos de seguimiento.",
-            f"Una experiencia distinta obtuvo un resultado positivo, aunque no aplicó la medida ni examinó {support}.",
-            f"El registro creció en cantidad de entradas, pero no permite saber si se confirmó que {support}.",
+            f"Una experiencia distinta obtuvo un resultado positivo, aunque no aplicó la medida ni examinó si {support}.",
+            f"El registro creció en cantidad de entradas, pero no permite saber si se confirmó la observación central: {support}.",
         ]
     elif skill == "Debilitamiento o refutacion":
         wrongs = [
@@ -403,6 +403,12 @@ def _make_exercise(index, skill, seed):
     question = f"{question} {(prompts.get(skill, defaults))[(index - 151) % 4]}"
     correct_id = f"o{(index - 151) % 4 + 1}"
     def distractor_feedback(answer, position):
+        if skill == "Reforzamiento":
+            if "parece conveniente" in answer:
+                return ("Expresa una opinión favorable, pero no aporta resultados que comprueben la razón central.", "opinión sin datos")
+            if "experiencia distinta" in answer:
+                return ("Describe un caso no comparable: no aplicó la medida ni evaluó la relación que se quiere reforzar.", "caso no comparable")
+            return ("Aumenta la cantidad de registros, pero no confirma la relación central del argumento.", "evidencia insuficiente")
         if skill == "Titulo o subtitulo":
             if answer.startswith("Historia completa"):
                 return ("Reduce el texto a una historia total, cuando aborda una decisión y su justificación.", "alcance excesivo")

@@ -17,13 +17,31 @@
     "Sintesis argumentativa":"Síntesis argumentativa", "Parafrasis":"Paráfrasis", "Debilitamiento o refutacion":"Debilitamiento o refutación",
     "Tono e intencion":"Tono e intención", "Titulo o subtitulo":"Título o subtítulo", "Situacion analoga":"Situación análoga", "Analisis visual":"Análisis visual"
   };
+  const TIP_CATALOG = [
+    {id:"first-task", moment:"home", skill:"*", trap:"", condition:ctx => ctx.historyLength === 0, priority:120, cooldown:3, title:"Nombra la tarea antes de leer", text:"Mira la pregunta y di en voz baja la acción exacta: inferir, sintetizar, comparar o evaluar."},
+    {id:"scan-anchor", moment:"home", skill:"*", trap:"", condition:ctx => ctx.historyLength > 0, priority:48, cooldown:3, title:"Marca una palabra ancla", text:"Elige una palabra de la pregunta y búscala en el texto; empieza allí tu comprobación."},
+    {id:"two-pass", moment:"home", skill:"*", trap:"", condition:() => true, priority:42, cooldown:3, title:"Usa dos pasadas", text:"Primera pasada: estructura. Segunda pasada: solo la evidencia que decide entre dos alternativas."},
+    {id:"option-contrast", moment:"home", skill:"*", trap:"", condition:() => true, priority:38, cooldown:3, title:"Contrasta antes de elegir", text:"Reduce a dos opciones y señala una palabra que vuelva incompatible a cada distractor."},
+    {id:"due-first", moment:"home", skill:"*", trap:"", condition:ctx => ctx.dueCount > 0, priority:90, cooldown:3, title:"Recupera antes de sumar", text:"Resuelve primero el repaso pendiente sin mirar notas; luego explica qué evidencia cambió tu decisión."},
+    {id:"repeat-error", moment:"feedback", skill:"*", trap:"", condition:ctx => !ctx.response.correct && ctx.skillErrors >= 2, priority:130, cooldown:3, title:"Corta el error repetido", text:"Antes del siguiente caso, escribe mentalmente la regla en siete palabras y aplícala a una frase del texto."},
+    {id:"wrong-evidence", moment:"feedback", skill:"*", trap:"", condition:ctx => !ctx.response.correct, priority:105, cooldown:3, title:"Vuelve a la línea decisiva", text:"Señala la frase que invalida tu elección y compara únicamente esa frase con la alternativa correcta."},
+    {id:"late-correct", moment:"feedback", skill:"*", trap:"", condition:ctx => ctx.response.correct && !ctx.response.withinTime, priority:110, cooldown:3, title:"Recorta una relectura", text:"En el caso espejo, vuelve al texto una sola vez y busca únicamente la palabra ancla de la pregunta."},
+    {id:"infer-boundary", moment:"feedback", skill:"Inferencia", trap:"", condition:ctx => !ctx.response.correct, priority:118, cooldown:3, title:"Separa indicio de conclusión", text:"Completa: “el texto dice…” y “por eso puedo concluir…”. Si agregas un dato nuevo, descártalo."},
+    {id:"absolute-trap", moment:"feedback", skill:"*", trap:"absol", condition:ctx => !ctx.response.correct, priority:122, cooldown:3, title:"Audita las palabras extremas", text:"Subraya “siempre”, “nunca” o “todos” y exige una evidencia igual de absoluta antes de aceptarla."},
+    {id:"summary-focus", moment:"summary", skill:"*", trap:"", condition:ctx => Boolean(ctx.weak), priority:100, cooldown:3, title:"Una habilidad, tres comprobaciones", text:ctx => `Selecciona ${pretty(ctx.weak)} y resuelve tres casos seguidos explicando la evidencia antes de marcar.`},
+    {id:"summary-anchor", moment:"summary", skill:"*", trap:"", condition:ctx => Boolean(ctx.weak), priority:92, cooldown:3, title:"Lleva una palabra ancla", text:ctx => `En el próximo caso de ${pretty(ctx.weak)}, identifica una palabra ancla y vuelve al texto una sola vez.`},
+    {id:"summary-explain", moment:"summary", skill:"*", trap:"", condition:ctx => Boolean(ctx.weak), priority:84, cooldown:3, title:"Explica antes de marcar", text:"En los próximos tres casos, formula una razón breve y señala la frase que la respalda antes de elegir."},
+    {id:"summary-variety", moment:"summary", skill:"*", trap:"", condition:ctx => !ctx.weak, priority:60, cooldown:3, title:"Conserva la variedad", text:"Inicia una misión nueva y mantén la regla: una evidencia concreta antes de cada elección."},
+    {id:"summary-transfer", moment:"summary", skill:"*", trap:"", condition:ctx => !ctx.weak, priority:55, cooldown:3, title:"Cambia de tema, conserva el método", text:"Elige un tema distinto y repite la misma secuencia: tarea, palabra ancla, evidencia y descarte."},
+    {id:"summary-review", moment:"summary", skill:"*", trap:"", condition:ctx => !ctx.weak, priority:50, cooldown:3, title:"Cierra con recuperación", text:"Sin volver al texto, resume una idea central y una trampa que descartaste durante esta sesión."},
+  ];
   const pretty = value => DISPLAY_LABELS[value] || value;
   const median = values => { const sorted = [...values].sort((a,b) => a-b); if (!sorted.length) return null; const middle = Math.floor(sorted.length / 2); return sorted.length % 2 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2); };
   const formatTime = seconds => `${String(Math.floor(Math.abs(seconds) / 60)).padStart(2,"0")}:${String(Math.abs(seconds) % 60).padStart(2,"0")}`;
   const announce = message => { $("#announcer").textContent = ""; requestAnimationFrame(() => $("#announcer").textContent = message); };
   const seedFrom = text => { let h = 2166136261; for (let i=0; i<text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
   const rngFrom = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  const blankState = () => ({version:2, accessed:false, migrated:false, history:[], sessions:[], recentIds:[], reviews:{}, seen:{}, activeSession:null, prefs:{navOpen:true, mapOpen:true}, lastSavedAt:null});
+  const blankState = () => ({version:2, accessed:false, migrated:false, history:[], sessions:[], recentIds:[], reviews:{}, seen:{}, activeSession:null, prefs:{navOpen:true, mapOpen:true, tipHistory:[], tipSlots:{}}, lastSavedAt:null});
 
   let state = blankState();
   let active = null;
@@ -31,6 +49,8 @@
   let lastFocus = null;
   let confirmAction = null;
   let confirmReturnFocus = null;
+  let homeTipDeck = [];
+  let homeTipIndex = 0;
 
   function migrateLegacy(base) {
     if (base.migrated) return base;
@@ -61,6 +81,8 @@
     parsed.reviews = parsed.reviews && typeof parsed.reviews === "object" ? parsed.reviews : {};
     parsed.seen = parsed.seen && typeof parsed.seen === "object" ? parsed.seen : {};
     parsed.prefs = {...blankState().prefs, ...(parsed.prefs || {})};
+    parsed.prefs.tipHistory = Array.isArray(parsed.prefs.tipHistory) ? parsed.prefs.tipHistory.slice(-60) : [];
+    parsed.prefs.tipSlots = parsed.prefs.tipSlots && typeof parsed.prefs.tipSlots === "object" ? parsed.prefs.tipSlots : {};
     return migrateLegacy(parsed);
   }
 
@@ -80,6 +102,73 @@
     if (!Array.isArray(BANK) || BANK.length < 300) throw new Error("El banco no está completo.");
     if (byId.size !== BANK.length) throw new Error("El banco contiene identificadores repetidos.");
     BANK.forEach(item => { if (!Array.isArray(item.options) || item.options.length !== 4) throw new Error(`El ejercicio ${item.id} está incompleto.`); });
+  }
+
+  function tipContextKey(moment, suffix = "") {
+    return `${moment}-${state.sessions.length}-${suffix || "default"}`;
+  }
+
+  function eligibleTips(moment, context, includeCachedId = "") {
+    const ordinal = state.sessions.length;
+    const recentIds = new Set(state.prefs.tipHistory.filter(entry => ordinal - Number(entry.sessionOrdinal || 0) < 3).map(entry => entry.id));
+    return TIP_CATALOG.filter(tip => tip.moment === moment)
+      .filter(tip => tip.skill === "*" || tip.skill === context.skill)
+      .filter(tip => !tip.trap || String(context.trap || "").toLowerCase().includes(tip.trap))
+      .filter(tip => tip.condition(context))
+      .filter(tip => tip.id === includeCachedId || !recentIds.has(tip.id))
+      .sort((a,b) => b.priority - a.priority || a.id.localeCompare(b.id));
+  }
+
+  function rememberTip(tip, moment, slot) {
+    if (!tip) return;
+    state.prefs.tipSlots[slot] = tip.id;
+    if (!state.prefs.tipHistory.some(entry => entry.slot === slot && entry.id === tip.id)) {
+      state.prefs.tipHistory.push({id:tip.id, moment, slot, sessionOrdinal:state.sessions.length, at:now(), cooldown:tip.cooldown});
+      state.prefs.tipHistory = state.prefs.tipHistory.slice(-60);
+    }
+    save();
+  }
+
+  function chooseTip(moment, context, slot) {
+    const cachedId = state.prefs.tipSlots[slot];
+    const cached = TIP_CATALOG.find(tip => tip.id === cachedId && tip.moment === moment && tip.condition(context));
+    if (cached) return cached;
+    const choice = eligibleTips(moment, context)[0] || null;
+    rememberTip(choice, moment, slot);
+    return choice;
+  }
+
+  function tipText(tip, context) { return typeof tip.text === "function" ? tip.text(context) : tip.text; }
+
+  function renderHomeTip() {
+    if (!$("#homeTipTitle")) return;
+    const context = {historyLength:state.history.length, dueCount:dueReviews().length};
+    const slot = tipContextKey("home");
+    const selected = chooseTip("home", context, slot);
+    const candidates = eligibleTips("home", context, selected?.id);
+    homeTipDeck = [selected, ...candidates.filter(tip => tip.id !== selected?.id)].filter(Boolean).slice(0, 3);
+    if (!homeTipDeck.length) return;
+    homeTipIndex = Math.max(0, homeTipDeck.findIndex(tip => tip.id === state.prefs.tipSlots[slot]));
+    paintHomeTip(false);
+  }
+
+  function paintHomeTip(announceChange = true) {
+    const tip = homeTipDeck[homeTipIndex]; if (!tip) return;
+    $("#homeTipTitle").textContent = tip.title;
+    $("#homeTipText").textContent = tipText(tip, {historyLength:state.history.length, dueCount:dueReviews().length});
+    $("#tipContext").textContent = state.history.length ? "Para tu siguiente misión" : "Para tu primera misión";
+    $("#tipPosition").textContent = `${homeTipIndex + 1} de ${homeTipDeck.length}`;
+    $("#tipPrev").disabled = homeTipDeck.length < 2;
+    $("#tipNext").disabled = homeTipDeck.length < 2;
+    if (announceChange) announce(`${tip.title}. ${tipText(tip, {})}`);
+  }
+
+  function cycleHomeTip(step) {
+    if (homeTipDeck.length < 2) return;
+    homeTipIndex = (homeTipIndex + step + homeTipDeck.length) % homeTipDeck.length;
+    const tip = homeTipDeck[homeTipIndex];
+    rememberTip(tip, "home", tipContextKey("home"));
+    paintHomeTip(true);
   }
 
   function boot() {
@@ -169,7 +258,9 @@
 
   function showView(name, focus = true) {
     const target = $(`#view-${name}`) || $("#view-inicio");
-    $$(".view").forEach(view => view.classList.toggle("active", view === target));
+    $$(".view").forEach(view => { view.classList.toggle("active", view === target); view.classList.remove("is-entering"); });
+    requestAnimationFrame(() => target.classList.add("is-entering"));
+    window.setTimeout(() => target.classList.remove("is-entering"), 220);
     $$("#nav [data-view]").forEach(button => button.setAttribute("aria-current", button.dataset.view === name ? "page" : "false"));
     $("#viewTitle").textContent = target.dataset.title;
     $("#viewEyebrow").textContent = target.dataset.eyebrow;
@@ -209,6 +300,7 @@
     renderSkills();
     renderStreak();
     renderRecommendation();
+    renderHomeTip();
     updateFilterResult();
   }
 
@@ -389,7 +481,7 @@
     $("#exerciseTitle").textContent = item.question;
     $("#options").innerHTML = visualOptions(item).map((option,index) => `<button class="option" type="button" data-option="${htmlEscape(option.id)}"><span class="option-key">${"ABCD"[index]}</span><span>${htmlEscape(option.text)}</span></button>`).join("");
     $$(".option", $("#options")).forEach(button => button.addEventListener("click", () => answer(button.dataset.option)));
-    $("#feedback").classList.add("hidden"); $("#feedback").innerHTML = "";
+    $("#feedback").classList.add("hidden"); $("#feedback").classList.remove("revealed"); $("#feedback").innerHTML = "";
     const simulation = active.mode === "simulation";
     $("#globalTimer").classList.toggle("hidden", !simulation);
     $("#prevQuestion").classList.toggle("hidden", !simulation || active.index === 0);
@@ -451,8 +543,14 @@
     const orderedOptions = visualOptions(item);
     const discards = orderedOptions.filter(option => option.id !== item.correct_option_id).map(option => `<div class="discard"><b>${"ABCD"[orderedOptions.indexOf(option)]}</b><span>${htmlEscape(option.explanation)}</span></div>`).join("");
     const diagnostic = response.correct ? correct.explanation : `${chosen?.explanation || "La alternativa no está respaldada."} Trampa detectada: ${chosen?.trap || item.trap}. ${item.trap}`;
-    $("#feedback").innerHTML = `<div class="verdict ${response.correct ? "good" : "bad"}"><span>${response.correct ? "✓" : "×"}</span><div><h2>${title}</h2><p>${secondsLabel}</p></div></div><div class="feedback-grid"><section class="feedback-block evidence"><h3>Evidencia</h3><p>${htmlEscape(item.evidence)}</p></section><section class="feedback-block diagnostic"><h3>Diagnóstico de la elección</h3><p>${htmlEscape(diagnostic)}</p></section><section class="feedback-block"><h3>Regla rápida</h3><p>${htmlEscape(item.rule)}</p></section><section class="feedback-block"><h3>Método</h3><p>${htmlEscape(item.method)}</p></section><section class="feedback-block discard-list"><h3>Por qué se descartan</h3>${discards}</section></div><div class="mirror-action"><p><b>Caso parecido, texto distinto.</b><br>Comprueba si entendiste la habilidad y no solo esta respuesta.</p><button class="button" id="mirrorBtn" type="button">Practicar caso espejo</button></div>`;
+    const problematic = !response.correct || !response.withinTime;
+    const tipContext = {response, skill:item.skill, trap:chosen?.trap || item.trap, skillErrors:state.history.filter(attempt => byId.get(attempt.exerciseId)?.skill === item.skill && !attempt.correct).length};
+    const coach = problematic ? chooseTip("feedback", tipContext, tipContextKey("feedback", `${active.id}-${item.id}`)) : null;
+    const coachMarkup = coach ? `<aside class="coach-tip"><img src="assets/aecodito.webp" width="58" height="58" loading="lazy" decoding="async" alt=""><div><p class="eyebrow">Aecodito observa</p><h3>${htmlEscape(coach.title)}</h3><p>${htmlEscape(tipText(coach, tipContext))}</p></div></aside>` : "";
+    $("#feedback").innerHTML = `<div class="verdict ${response.correct ? "good" : "bad"}"><span>${response.correct ? "✓" : "×"}</span><div><h2>${title}</h2><p>${secondsLabel}</p></div></div><div class="feedback-grid"><section class="feedback-block evidence"><h3>Evidencia</h3><p>${htmlEscape(item.evidence)}</p></section><section class="feedback-block diagnostic"><h3>Diagnóstico de la elección</h3><p>${htmlEscape(diagnostic)}</p></section><section class="feedback-block"><h3>Regla rápida</h3><p>${htmlEscape(item.rule)}</p></section></div><div class="mirror-action"><p><b>Caso parecido, texto distinto.</b><br>Aplica la misma regla en un tema diferente.</p><button class="button" id="mirrorBtn" type="button">Practicar caso espejo</button></div>${coachMarkup}<details class="feedback-more"><summary>Ver método y descarte de alternativas</summary><div class="feedback-more-grid"><section class="feedback-block"><h3>Método</h3><p>${htmlEscape(item.method)}</p></section><section class="feedback-block discard-list"><h3>Por qué se descartan</h3>${discards}</section></div></details>`;
     $("#feedback").classList.remove("hidden");
+    $("#feedback").classList.add("revealed");
+    window.setTimeout(() => $("#feedback").classList.remove("revealed"), 200);
     $("#mirrorBtn").addEventListener("click", () => startMirror(item));
     announce(title);
   }
@@ -521,11 +619,16 @@
     const weakCounts = {};
     results.filter(item => !item.withinTime).forEach(result => { const skill = byId.get(result.id).skill; weakCounts[skill] = (weakCounts[skill] || 0) + 1; });
     const weak = Object.entries(weakCounts).sort((a,b) => b[1]-a[1])[0]?.[0];
+    const summaryContext = {weak, totalCount, correct, timed};
+    const summaryTip = chooseTip("summary", summaryContext, tipContextKey("summary", session.id));
+    const summaryCoach = summaryTip ? `<section class="summary-coach"><img src="assets/aecodito.webp" width="72" height="72" loading="lazy" decoding="async" alt=""><div><p class="eyebrow">Aecodito propone</p><h3>${htmlEscape(summaryTip.title)}</h3><p>${htmlEscape(tipText(summaryTip, summaryContext))}</p></div></section>` : "";
     const correction = session.mode === "simulation" ? `<details class="sim-corrections"><summary>Ver corrección del simulacro (${results.length} respondidas)</summary><div>${session.order.map((id,index) => { const item = byId.get(id); const response = session.responses[id]; const ordered = visualOptions(item, session.seed); const correctLetter = "ABCD"[ordered.findIndex(option => option.id === item.correct_option_id)]; const chosenLetter = response ? "ABCD"[ordered.findIndex(option => option.id === response.optionId)] : "—"; return `<article><div><b>${index + 1}. ${htmlEscape(pretty(item.skill))}</b><span class="${response?.correct ? "result-ok" : "result-bad"}">${chosenLetter} → ${correctLetter}</span></div><p>${htmlEscape(item.evidence)}</p></article>`; }).join("")}</div></details>` : "";
-    $("#summaryBody").innerHTML = `<div class="summary-metrics"><div><span>Precisión</span><b>${pct(correct, totalCount)}</b><small>${correct}/${totalCount}</small></div><div><span>Mediana</span><b>${med === null ? "—" : `${med}s`}</b><small>por respuesta correcta</small></div><div><span>Correctas a tiempo</span><b>${pct(timed, totalCount)}</b><small>${timed}/${totalCount}</small></div><div><span>Cobertura nueva</span><b>${newCount}</b><small>casos inéditos</small></div></div><section class="summary-next"><h3>Próximo paso</h3><p>${weak ? `Entrena ${htmlEscape(pretty(weak))}: concentró la mayor cantidad de errores o respuestas fuera de tiempo.` : "Mantén la variedad con una nueva misión y deja que el repaso espaciado programe los errores."}</p></section>${correction}<div class="dialog-actions"><button class="button" id="summaryHistory" type="button">Ver historial</button><button class="button primary" id="summaryNext" type="button">Ir a Inicio</button></div>`;
+    const nextAction = weak ? `<button class="button primary" id="summaryPractice" type="button">Practicar 5 casos de ${htmlEscape(pretty(weak))}</button>` : `<button class="button primary" id="summaryNext" type="button">Ir a Inicio</button>`;
+    $("#summaryBody").innerHTML = `<div class="summary-metrics"><div><span>Precisión</span><b>${pct(correct, totalCount)}</b><small>${correct}/${totalCount}</small></div><div><span>Ritmo de respuesta</span><b>${med === null ? "—" : `${med}s`}</b><small>mediana en aciertos</small></div><div><span>Aciertos en meta</span><b>${pct(timed, totalCount)}</b><small>${timed}/${totalCount}</small></div><div><span>Cobertura nueva</span><b>${newCount}</b><small>casos inéditos</small></div></div>${summaryCoach}${correction}<div class="dialog-actions"><button class="button" id="summaryHistory" type="button">Ver historial</button>${weak ? `<button class="button" id="summaryNext" type="button">Ir a Inicio</button>` : ""}${nextAction}</div>`;
     $("#summaryDialog").showModal();
     $("#summaryNext").addEventListener("click", () => { $("#summaryDialog").close(); showView("inicio"); });
     $("#summaryHistory").addEventListener("click", () => { $("#summaryDialog").close(); showView("historial"); });
+    if (weak) $("#summaryPractice").addEventListener("click", () => { $("#summaryDialog").close(); startSession("skill", BANK.filter(item => item.skill === weak), 5, `Refuerzo · ${pretty(weak)}`); });
     $("#closeSummary").focus();
   }
   function closeWorkspace(restoreFocus = true) {
@@ -592,6 +695,8 @@
   $$("[data-view]").forEach(control => control.addEventListener("click", event => { event.preventDefault(); showView(control.dataset.view); }));
   $("#startMission").addEventListener("click", () => state.activeSession ? restoreActive() : startSession("daily", BANK, 10, "Misión diaria"));
   $("#nextAction").addEventListener("click", () => dueReviews().length ? showView("repaso") : startSession("daily", BANK, 10, "Misión diaria"));
+  $("#tipPrev").addEventListener("click", () => cycleHomeTip(-1));
+  $("#tipNext").addEventListener("click", () => cycleHomeTip(1));
   ["#topicFilter", "#skillFilter", "#starsFilter", "#countFilter"].forEach(selector => $(selector).addEventListener("change", updateFilterResult));
   $("#startFiltered").addEventListener("click", () => startSession("training", filteredBank(), Number($("#countFilter").value), "Entrenamiento dirigido"));
   $("#startReview").addEventListener("click", () => startSession("review", dueReviews().map(id => byId.get(id)), Math.min(10, dueReviews().length), "Repaso inteligente"));

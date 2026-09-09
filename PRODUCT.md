@@ -19,6 +19,15 @@ En una sesion breve, Brenda practica casos variados tipo admision, responde cont
 
 Inicio -> mision recomendada -> lectura cronometrada -> respuesta -> retroalimentacion accionable -> caso espejo distinto -> resumen -> siguiente mision.
 
+## Acompañamiento pedagógico
+
+- Aecodito funciona como acompañante invitado dentro de TrainerLectura, no como marca ni certificación AECODE.
+- Los consejos se seleccionan de forma determinista a partir de habilidad, trampa, resultado, tiempo y recurrencia del error.
+- Se muestra como máximo un consejo en Inicio, uno después de una respuesta problemática y uno en el resumen.
+- Un consejo no reaparece durante tres sesiones y siempre propone una acción observable.
+- Durante la lectura y el simulacro activo no hay mascota, consejo ni movimiento que compita con el estímulo.
+- Los escenarios mínimos son primer uso, error actual, respuesta correcta fuera del tiempo y error repetido.
+
 ## Modos MVP
 
 1. Mision diaria: 10 ejercicios adaptativos y mayormente ineditos.
@@ -71,6 +80,11 @@ Cada ejercicio debe incluir:
 - Simulacro no revela correccion hasta finalizar.
 - Funciona a 320 px, 375 px y escritorio; teclado A-D, 1-4 y Escape.
 - Build y validaciones automaticas en verde; revision visual y accesible registrada.
+- Identidad personal morado pastel, símbolo TrainerLectura consistente y Aecodito limitado a momentos pedagógicos.
+- Animación inicial vinculada a carga real, sin demora artificial y con alternativa `prefers-reduced-motion`.
+- Consejos distintos comprobados para primer uso, error, acierto fuera de tiempo y error repetido.
+- Feedback prioriza evidencia, diagnóstico y regla; método y descartes quedan bajo divulgación progresiva.
+- Un resumen con habilidad débil permite iniciar directamente cinco casos de refuerzo.
 
 ## Fuera del MVP
 

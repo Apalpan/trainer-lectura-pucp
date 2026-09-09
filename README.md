@@ -13,6 +13,8 @@ Entrenador personal de velocidad y comprensión lectora para Brenda Sofia. Es un
 - Misión diaria adaptativa, entrenamiento filtrado, repaso espaciado y simulacros de 20 o 30 preguntas.
 - Selección que prioriza ejercicios inéditos, evita los 30 recientes y no repite un acierto antes de 14 días mientras queden casos nuevos.
 - Alternativas barajadas de forma reproducible, feedback por opción, evidencia, trampa, regla rápida, método y caso espejo.
+- Identidad personal morado pastel, símbolo propio de lectura y Aecodito como acompañante con consejos contextuales no repetitivos.
+- Animación inicial breve vinculada a la carga real; el espacio de lectura permanece estable y respeta `prefers-reduced-motion`.
 - Historial, métricas y sesiones guardados localmente en el navegador; no existe una cuenta en línea ni un login ficticio.
 
 ## Construir y validar

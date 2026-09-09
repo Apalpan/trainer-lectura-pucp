@@ -80,6 +80,9 @@ def build() -> Path:
         "Continuar como Brenda Sofia", "Misión diaria", "Repaso inteligente",
         "Simulacro", "Historial", "tl_reading_v2", "tl_pucp_v1",
         "aria-label=\"Cerrar entrenamiento\"", "@media (max-width: 375px)",
+        "assets/trainerlectura-mark.svg", "assets/aecodito.webp",
+        "Aecodito sugiere", "Ritmo de respuesta", "Aciertos en meta",
+        "prefers-reduced-motion", "TIP_CATALOG",
     ]
     missing = [marker for marker in required_markers if marker not in html]
     if missing:

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title desc">
+  <title id="title">Símbolo de TrainerLectura</title>
+  <desc id="desc">Un libro abierto que avanza hacia la derecha, símbolo de lectura con ritmo.</desc>
+  <rect width="64" height="64" rx="18" fill="#F1EBFF"/>
+  <path d="M12.5 17.5c7.2-1.8 13.5-.2 19.5 4.6v28.2c-5.9-4.5-12.4-6-19.5-4.4V17.5Z" fill="#FFFFFF" stroke="#6D4ED6" stroke-width="2.8" stroke-linejoin="round"/>
+  <path d="M51.5 17.5c-7.2-1.8-13.5-.2-19.5 4.6v28.2c5.9-4.5 12.4-6 19.5-4.4V17.5Z" fill="#FFFFFF" stroke="#6D4ED6" stroke-width="2.8" stroke-linejoin="round"/>
+  <path d="M18.5 26.5c3.3-.3 6.1.4 8.5 2M18.5 33c3.3-.3 6.1.4 8.5 2M45.5 26.5c-3.3-.3-6.1.4-8.5 2" fill="none" stroke="#A891F3" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M38 36.5h10.5M44.5 31l5.5 5.5-5.5 5.5" fill="none" stroke="#6D4ED6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

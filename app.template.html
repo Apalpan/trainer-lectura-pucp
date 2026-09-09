@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f6f8fc">
+  <title>TrainerLectura · velocidad y comprensión</title>
+  <meta name="description" content="Entrenamiento independiente de lectura: variedad, velocidad, evidencia y repaso inteligente.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%23087A5B'/><path d='M18 17h18c6 0 10 4 10 10v20H28c-6 0-10-4-10-10V17Z' fill='white'/><path d='M28 17v30' stroke='%23087A5B' stroke-width='3'/></svg>">
+  <style>__CSS__</style>
+</head>
+<body>
+  <a class="skip" href="#main">Saltar al contenido</a>
+  <div id="announcer" class="sr-only" aria-live="polite"></div>
+  <section id="boot" class="gate" aria-labelledby="bootTitle">
+    <div class="gate-card">
+      <div class="logo" aria-label="TrainerLectura"><span aria-hidden="true">TL</span></div>
+      <p class="eyebrow">Entrenamiento personal · datos en este dispositivo</p>
+      <h1 id="bootTitle">Lee con criterio.<br><em>Decide con ritmo.</em></h1>
+      <p id="bootText">Preparando el banco de ejercicios y restaurando tu avance…</p>
+      <div class="load-track" role="progressbar" aria-label="Preparando aplicación"><i id="loadBar"></i></div>
+      <button id="accessBtn" class="button primary hidden" type="button">Continuar como Brenda Sofia</button>
+      <button id="retryBoot" class="button hidden" type="button">Reintentar carga</button>
+      <small>Acceso local, sin contraseña ni cuenta en línea. No es una aplicación oficial de la PUCP.</small>
+    </div>
+  </section>
+
+  <div id="app" class="app hidden">
+    <aside id="sidebar" class="sidebar" aria-label="Navegación principal">
+      <div class="sidebar-head">
+        <a class="wordmark" href="#inicio" data-view="inicio" aria-label="TrainerLectura, ir a Inicio"><span>TL</span><b>Trainer<em>Lectura</em></b></a>
+        <button id="hideNav" class="icon-button" type="button" aria-label="Ocultar navegación" title="Ocultar navegación">×</button>
+      </div>
+      <nav id="nav">
+        <button type="button" data-view="inicio" aria-current="page"><span aria-hidden="true">⌂</span>Inicio</button>
+        <button type="button" data-view="entrenamiento"><span aria-hidden="true">◎</span>Entrenamiento</button>
+        <button type="button" data-view="repaso"><span aria-hidden="true">↻</span>Repaso inteligente <i id="reviewCount">0</i></button>
+        <button type="button" data-view="simulacro"><span aria-hidden="true">◷</span>Simulacro</button>
+        <button type="button" data-view="historial"><span aria-hidden="true">▤</span>Historial</button>
+      </nav>
+      <div class="profile"><span class="avatar" aria-hidden="true">BS</span><div><b>Brenda Sofia</b><small>Perfil guardado localmente</small></div></div>
+      <p class="independent">Entrenamiento independiente, no oficial PUCP.</p>
+    </aside>
+    <button id="navBackdrop" class="backdrop" type="button" aria-label="Cerrar navegación"></button>
+
+    <div class="shell">
+      <header class="topbar">
+        <button id="showNav" class="icon-button" type="button" aria-label="Abrir navegación" title="Abrir navegación">☰</button>
+        <div><p class="eyebrow" id="viewEyebrow">Tu preparación de hoy</p><h2 id="viewTitle">Inicio</h2></div>
+        <div class="top-actions"><span id="saveState" class="save-state">Guardado local</span><span id="onlineState" class="network" role="status">Progreso local activo</span></div>
+      </header>
+      <main id="main" tabindex="-1">
+        <section id="view-inicio" class="view active" data-title="Inicio" data-eyebrow="Tu preparación de hoy">
+          <div class="welcome"><div><p class="eyebrow">Hola, Brenda Sofia</p><h1>La velocidad mejora cuando <em>reconoces la trampa</em>.</h1><p id="homeLead">Tu misión prioriza casos nuevos y refuerza lo que más te cuesta.</p></div><div class="today"><span>Racha de práctica</span><b id="streak">0 días</b><small id="lastPractice">Empieza hoy</small></div></div>
+          <div class="home-grid">
+            <article class="mission-card"><div class="section-head"><div><p class="eyebrow">Misión recomendada</p><h2>Misión diaria adaptativa</h2></div><span class="count">10 casos</span></div><p id="missionReason">Una mezcla de preguntas inéditas, debilidades y velocidad.</p><div class="mission-meta"><span>≈ 14 min</span><span id="newEstimate">Mayormente inéditos</span><span>Feedback inmediato</span></div><button id="startMission" class="button primary" type="button">Comenzar misión <span aria-hidden="true">→</span></button></article>
+            <aside class="tip-card"><p class="eyebrow">Consejo de ritmo</p><h3>Primero ubica qué te piden</h3><p>Lee la pregunta antes de comparar alternativas. La meta no es correr: es evitar releer sin propósito.</p></aside>
+          </div>
+          <section class="metrics" aria-labelledby="metricTitle"><div class="section-head"><div><p class="eyebrow">Últimos 50 intentos</p><h2 id="metricTitle">Tu lectura, en evidencia</h2></div></div><div class="metric-grid"><article><span>Precisión</span><b id="metricAccuracy">—</b><small>primeros intentos</small></article><article><span>Mediana</span><b id="metricMedian">—</b><small>segundos por respuesta</small></article><article><span>Correctas a tiempo</span><b id="metricTimed">—</b><small>meta principal</small></article><article><span>Cobertura nueva</span><b id="metricCoverage">0%</b><small id="coverageDetail">0 de 300+</small></article></div></section>
+          <section class="next-card"><div><p class="eyebrow">Próximo paso</p><h2 id="nextTitle">Completa tu primera misión</h2><p id="nextText">Con diez casos podremos detectar tu primera oportunidad de mejora.</p></div><button id="nextAction" class="button" type="button">Entrenar ahora</button></section>
+        </section>
+
+        <section id="view-entrenamiento" class="view" data-title="Entrenamiento" data-eyebrow="Elige un foco concreto">
+          <div class="page-intro"><div><p class="eyebrow">Práctica dirigida</p><h1>Entrena una habilidad,<br><em>sin repetir de memoria.</em></h1><p>Filtra por tema, habilidad y dificultad. La selección favorece casos que todavía no viste.</p></div><button id="startFiltered" class="button primary" type="button">Entrenar selección</button></div>
+          <div class="filter-panel"><label>Tema<select id="topicFilter"><option value="">Todos los temas</option></select></label><label>Habilidad<select id="skillFilter"><option value="">Todas las habilidades</option></select></label><label>Dificultad<select id="starsFilter"><option value="">Todas</option><option value="1">1 estrella</option><option value="2">2 estrellas</option><option value="3">3 estrellas</option><option value="4">4 estrellas</option><option value="5">5 estrellas</option></select></label><label>Cantidad<select id="countFilter"><option>5</option><option selected>10</option><option>15</option></select></label></div>
+          <div id="filterResult" class="availability" role="status"></div><div id="skillMap" class="skill-list"></div>
+        </section>
+
+        <section id="view-repaso" class="view" data-title="Repaso inteligente" data-eyebrow="Recupera lo aprendido">
+          <div class="page-intro"><div><p class="eyebrow">Memoria espaciada</p><h1>Revisa en el momento<br><em>en que empieza el olvido.</em></h1><p>Los errores vuelven aproximadamente a los 3, 7 y 21 días. Un caso espejo aparece antes para comprobar transferencia.</p></div><button id="startReview" class="button primary" type="button">Iniciar repaso</button></div>
+          <div id="reviewState" class="state-card"></div><div id="reviewList" class="review-list"></div>
+        </section>
+
+        <section id="view-simulacro" class="view" data-title="Simulacro" data-eyebrow="Practica bajo presión realista">
+          <div class="page-intro"><div><p class="eyebrow">Corrección diferida</p><h1>Decide primero.<br><em>Analiza al finalizar.</em></h1><p>No verás claves ni explicaciones durante el simulacro. Puedes marcar una pregunta y volver antes de entregar.</p></div></div>
+          <div class="simulation-grid"><article><span class="count">20 preguntas</span><h2>Simulacro breve</h2><p>Una sesión concentrada para medir ritmo sin fatiga extensa.</p><ul><li>Tiempo calculado por el banco</li><li>Orden reproducible</li><li>Corrección al entregar</li></ul><button class="button primary sim-start" data-size="20" type="button">Comenzar 20</button></article><article><span class="count">30 preguntas</span><h2>Simulacro completo</h2><p>Mayor cobertura de habilidades y exigencia sostenida.</p><ul><li>Tiempo global visible</li><li>Navegación entre preguntas</li><li>Hoja de resultados</li></ul><button class="button sim-start" data-size="30" type="button">Comenzar 30</button></article></div>
+        </section>
+
+        <section id="view-historial" class="view" data-title="Historial" data-eyebrow="Tus sesiones y cada intento">
+          <div class="page-intro"><div><p class="eyebrow">Trazabilidad local</p><h1>Observa el patrón,<br><em>no solo el puntaje.</em></h1><p>Cada respuesta guarda habilidad, tema, tiempo y resultado en este dispositivo.</p></div></div>
+          <div id="historyEmpty" class="state-card"></div><div id="historyContent" class="history-content hidden"><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Modo</th><th>Ejercicio</th><th>Habilidad</th><th>Resultado</th><th>Tiempo</th></tr></thead><tbody id="historyRows"></tbody></table></div></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <section id="workspace" class="workspace hidden" role="dialog" aria-modal="true" aria-labelledby="exerciseTitle">
+    <header class="workbar"><button id="closeWorkspace" class="icon-button" type="button" aria-label="Cerrar entrenamiento" title="Cerrar entrenamiento">×</button><div class="work-progress"><span id="sessionLabel">Misión diaria</span><b id="exercisePosition">1 / 10</b><div><i id="progressBar"></i></div></div><div id="globalTimer" class="global-timer hidden"><small>Simulacro</small><b>00:00</b></div><button id="toggleSessionMap" class="icon-button" type="button" aria-controls="sessionMap" aria-expanded="true" aria-label="Cerrar mapa de preguntas" title="Cerrar mapa de preguntas">▦</button></header>
+    <div class="workspace-layout">
+      <main class="exercise-card"><div class="exercise-meta"><span id="exerciseTopic"></span><span id="exerciseSkill"></span><span id="exerciseStars" class="stars"></span><span id="questionTimer" class="timer"><small>Objetivo</small><b>00:00</b></span></div><article id="stimulus" class="stimulus"></article><h1 id="exerciseTitle" class="question"></h1><div id="options" class="options" role="group" aria-label="Alternativas"></div><div id="feedback" class="feedback hidden" aria-live="polite"></div><div class="work-actions"><button id="prevQuestion" class="button hidden" type="button">← Anterior</button><button id="flagQuestion" class="button hidden" type="button">Marcar para revisar</button><button id="nextQuestion" class="button primary hidden" type="button">Siguiente →</button><button id="submitSimulation" class="button primary hidden" type="button">Entregar simulacro</button></div></main>
+      <aside id="sessionMap" class="session-map" aria-label="Mapa de la sesión"><div class="session-map-head"><div><p class="eyebrow">Sesión actual</p><h2>Mapa de preguntas</h2></div><button id="closeSessionMap" class="icon-button" type="button" aria-label="Cerrar mapa de preguntas">×</button></div><div id="sessionDots" class="session-dots"></div><div class="legend"><span><i></i>Pendiente</span><span><i class="done"></i>Respondida</span><span><i class="flag"></i>Marcada</span></div></aside>
+    </div>
+  </section>
+
+  <dialog id="summaryDialog"><div class="dialog-head"><div><p class="eyebrow">Sesión completada</p><h2>Esto es lo que cambió</h2></div><button id="closeSummary" class="icon-button" type="button" aria-label="Cerrar resumen">×</button></div><div id="summaryBody"></div></dialog>
+  <dialog id="confirmDialog"><div class="dialog-head"><div><p class="eyebrow">Antes de salir</p><h2 id="confirmTitle">¿Pausar la sesión?</h2></div><button id="cancelConfirmX" class="icon-button" type="button" aria-label="Cerrar confirmación">×</button></div><p id="confirmText">Tu progreso se guardará en este dispositivo.</p><div class="dialog-actions"><button id="cancelConfirm" class="button" type="button">Seguir entrenando</button><button id="acceptConfirm" class="button primary" type="button">Pausar y salir</button></div></dialog>
+  <script>const BANK=__BANK__;</script>
+  <script>__APP_JS__</script>
+</body>
+</html>

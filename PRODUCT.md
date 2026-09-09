@@ -1,0 +1,77 @@
+# TrainerLectura PUCP
+
+## Usuario y problema
+
+Brenda Sofia se prepara para evaluaciones de lectura de admision. El producto actual repite 20 preguntas en un orden predecible y no distingue entre un error de comprension, una inferencia debil, un distractor elegido por apuro o una respuesta correcta fuera del tiempo objetivo.
+
+## Promesa
+
+En una sesion breve, Brenda practica casos variados tipo admision, responde contra un tiempo visible y termina sabiendo que habilidad debe trabajar y que hacer en el siguiente ejercicio.
+
+## Activacion y evidencia
+
+- Activacion: completar una primera mision mixta de 10 ejercicios.
+- Evidencia inmediata: precision, ritmo efectivo, porcentaje de correctas dentro del tiempo y diagnostico por habilidad.
+- Metrica principal: porcentaje de primeros intentos correctos dentro del tiempo objetivo sobre los ultimos 50 ejercicios.
+- Metricas de apoyo: precision, segundos medianos por correcta, cobertura de ejercicios ineditos y reincidencia por trampa.
+
+## Loop critico
+
+Inicio -> mision recomendada -> lectura cronometrada -> respuesta -> retroalimentacion accionable -> caso espejo distinto -> resumen -> siguiente mision.
+
+## Modos MVP
+
+1. Mision diaria: 10 ejercicios adaptativos y mayormente ineditos.
+2. Entrenamiento: filtro por tema, habilidad y estrellas.
+3. Repaso inteligente: errores vencidos y casos espejo, sin repeticion inmediata.
+4. Simulacro: 20 o 30 ejercicios, tiempo global y correccion diferida.
+
+## Seleccion y antirrepeticion
+
+- Excluir la sesion actual y los ultimos 30 ejercicios mostrados.
+- Priorizar nunca vistos; luego debilidades y repasos vencidos.
+- No repetir un ejercicio correcto antes de 14 dias mientras queden ineditos.
+- Un error activa primero un caso espejo con la misma habilidad o trampa, otro tema y otro texto.
+- Reintentar el original aproximadamente a los 3, 7 y 21 dias.
+- Evitar mas de dos ejercicios consecutivos de la misma habilidad o tema.
+- Balancear estrellas y posicion de respuesta correcta.
+- Guardar la semilla y el orden de cada sesion para reproducibilidad.
+
+## Banco
+
+El banco desplegado contiene al menos 300 ejercicios originales. Los materiales privados de academia se usan solo para aprender taxonomia, densidad, trampas y formatos; no se publican ni se copian literalmente.
+
+Cada ejercicio debe incluir:
+
+- identificadores estables de ejercicio, estimulo y opciones;
+- tema y habilidad separados;
+- nivel de 1 a 5 estrellas y tiempo objetivo;
+- estimulo de texto, dialogo, datos o visual propio;
+- una respuesta defendible y evidencia localizada;
+- explicacion de las cuatro alternativas;
+- trampa, regla rapida y metodo de resolucion;
+- etiquetas para seleccionar un caso espejo;
+- estado de revision estructural.
+
+## Datos y privacidad
+
+- Aplicacion estatica, sin backend y sin login real.
+- Perfil local visible para Brenda Sofia.
+- Historial, sesiones y preferencias guardados en el dispositivo.
+- Migracion conservadora desde `tl_pucp_v1`.
+- `Examenes/`, extracciones y vectores permanecen fuera del despliegue publico.
+
+## Criterios de aceptacion MVP
+
+- Banco con 300 o mas IDs unicos, cuatro opciones por ejercicio y respuesta valida.
+- Al menos 12 temas y 14 habilidades presentes.
+- Tema, habilidad, estrellas y tiempo visibles antes de responder.
+- Mision nueva prioriza ejercicios ineditos y no repite los recientes.
+- Feedback conserva clave, descartes, trampa y regla; agrega evidencia y siguiente caso.
+- Simulacro no revela correccion hasta finalizar.
+- Funciona a 320 px, 375 px y escritorio; teclado A-D, 1-4 y Escape.
+- Build y validaciones automaticas en verde; revision visual y accesible registrada.
+
+## Fuera del MVP
+
+Sincronizacion multidispositivo, cuentas reales, panel de autor, cohortes, generacion en tiempo real y analitica del instructor se evaluan despues de validar uso real con Brenda.

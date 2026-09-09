@@ -1,23 +1,41 @@
-# TrainerLectura · PUCP
+# TrainerLectura
 
-Entrenador de **Lectura PUCP / Evaluación del Talento**: 20 ejercicios originales tipo examen para entrenar **velocidad y precisión** por patrones, no teoría.
+Entrenador personal de velocidad y comprensión lectora para Brenda Sofia. Es una herramienta independiente de práctica tipo admisión y no una aplicación oficial de la PUCP.
 
-**Live:** https://apalpan.github.io/trainer-lectura-pucp/
+**Aplicación:** https://apalpan.github.io/trainer-lectura-pucp/
 
-## Qué entrena
+## Qué incluye
 
-14 patrones de pregunta: tesis/postura, argumento central, síntesis argumentativa, inferencia («se colige»), paráfrasis, reforzamiento, debilitamiento/refutación, tono, título/subtítulo, continuador, situación análoga, destinatario/dónde aparecería, coincidencia/divergencia en diálogos y análisis de imagen descrita.
+- 300 ejercicios originales, 225 pasajes y 4 alternativas por pregunta.
+- 14 habilidades: tesis, argumento, síntesis, inferencia, paráfrasis, reforzamiento, refutación, tono, título, continuador, analogía, destinatario, diálogos y análisis visual.
+- 12 temas: sociedad, ciudadanía, ciencia, salud, tecnología, ambiente, historia, cultura, literatura, educación, economía y ética.
+- Cinco niveles en estrellas con objetivos de 45, 60, 75, 95 y 120 segundos.
+- Misión diaria adaptativa, entrenamiento filtrado, repaso espaciado y simulacros de 20 o 30 preguntas.
+- Selección que prioriza ejercicios inéditos, evita los 30 recientes y no repite un acierto antes de 14 días mientras queden casos nuevos.
+- Alternativas barajadas de forma reproducible, feedback por opción, evidencia, trampa, regla rápida, método y caso espejo.
+- Historial, métricas y sesiones guardados localmente en el navegador; no existe una cuenta en línea ni un login ficticio.
 
-- **Microtextos originales** de 80–160 palabras, una pregunta y 4 alternativas cada uno.
-- **Cronómetro por objetivo**: fácil 45 s · medio 75 s · difícil 120 s (ámbar al 25% restante, rojo si te pasas).
-- **La clave nunca se muestra antes de responder.** Tras marcar, la corrección completa: ① clave ② por qué es correcta ③ por qué se descarta cada una de las otras tres ④ tipo de trampa usada ⑤ regla rápida para no volver a fallar ⑥ tu tiempo vs. el objetivo.
-- **Ronda completa (20)**: simulacro sin correcciones hasta el final, con hoja de claves, tiempo por ejercicio y corrección uno por uno.
-- Precisión por tipo de pregunta + progreso en `localStorage` (`tl_pucp_v1`). Teclado: `A–D`/`1–4`, `←/→`, `Esc`.
+## Construir y validar
 
-## Regenerar
-
+```powershell
+python tools/validate_bank.py .
+python build.py
+python -m http.server 4173
 ```
-python build.py   →  index.html   (single-file, sin dependencias)
+
+`build.py` genera `index.html` como un único archivo estático, sin dependencias en tiempo de ejecución. El banco editable vive en `content/` y el contrato de cada ejercicio está documentado en `BANK_SCHEMA.md`.
+
+## Corpus privado y vectorización local
+
+Los materiales de academia se analizan solo para reconocer formatos, habilidades, densidad y tipos de trampa. No se copian al banco público ni se incluyen en el despliegue.
+
+```powershell
+python tools/extract_source_corpus.py "Examenes\LECTURA PRACTICA" --output ".local\academy-source-index.json"
+python tools/analyze_source_patterns.py ".local\academy-source-index.json" --output ".local\academy-pattern-report.json"
 ```
 
-`data.py` contiene los 20 ejercicios. Claves balanceadas (5 por letra) y verificadas por re-resolución independiente (4 agentes, 0 desacuerdos). Calibrado con el material oficial de repaso hasta la semana 6 (Lectura 2026.7).
+El índice local usa fragmentación y vectores TF-IDF normalizados para búsqueda y deduplicación. `Examenes/` y `.local/` permanecen ignorados por Git.
+
+## Estado de revisión
+
+El validador comprueba estructura, cobertura, tiempos, claves, equilibrio, evidencia citada, diversidad y coherencia numérica de gráficos. La dificultad inicial es una calibración de producto; debe ajustarse con resultados reales de Brenda y revisión pedagógica continuada.
